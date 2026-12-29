@@ -138,3 +138,10 @@ html,body{position:relative;overflow:hidden;overscroll-behavior:none;-webkit-tex
 @keyframes showTitleSlam{0%{transform:translateX(-50%) skewX(-11deg) rotate(-5deg) scale(1.45);opacity:0}70%{transform:translateX(-50%) skewX(-11deg) rotate(-5deg) scale(.96);opacity:1}100%{transform:translateX(-50%) skewX(-11deg) rotate(-5deg) scale(1);opacity:1}}
 
 .project-link{display:inline-block;color:#3c5665;text-decoration:underline;font-size:13px;padding:6px 0;touch-action:manipulation}
+
+/* V2.8 — only the end receipt. The displayed image and downloaded PNG are identical. */
+#end .ticket.has-receipt{display:block;background:transparent;border:0;outline:0;padding:0;margin:0 0 6px;overflow:visible}
+#end .ticket.has-receipt > :not(#receiptImage){display:none}
+#end #receiptImage{display:block;width:100%;height:auto;object-fit:contain;touch-action:pan-y;-webkit-touch-callout:default;user-select:auto}
+#end #receiptPreview{background:#fbecd6;color:#382d26;text-align:center}
+#end #receiptPreview p{margin:0;font-size:14px}

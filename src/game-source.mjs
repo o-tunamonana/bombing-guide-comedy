@@ -1,5 +1,7 @@
 import {viewportBox,viewportChanged,pointerScale,ownsPointer} from './viewport.mjs';
 import {receiptData} from './receipt-data.mjs';
+import {renderReceiptArt} from './receipt-art.mjs';
+import {receiptCanvas,loadReceiptArt} from './receipt-layout.mjs';
 import {createGame} from './core.mjs';
 import {Graphic} from './render.mjs';
 import {happyTimeline,HAPPY_DURATION,introPhase,introCrow,INTRO_DURATION,dialogueSubject} from './performance.mjs';
@@ -82,46 +84,21 @@ addEventListener('keydown',e=>{if(!inputAllowed()&&e.key!=='Escape')return;if(['
 function pause(){if(!game||game.s.overlay)return;game.togglePause();clearInput();syncMusic()}
 $('pause').onclick=pause;$('resume').onclick=pause;$('quit').onclick=()=>{active=false;app.classList.remove('playing');clearInput();music.pause();show('pauseScreen',false);controls.forEach(id=>show(id,false));for(let id of ['arenaLabel','timing','feedback','compat','dialog'])show(id,false);show('home')};
 $('musicToggle').onclick=()=>{musicOn=!musicOn;$('musicToggle').textContent='音乐 '+(musicOn?'开':'关');$('musicToggle').setAttribute('aria-pressed',musicOn);if(musicOn){audioUnlock();if(introPart==='crow')crowCall()}else stopCrow();syncMusic()};
-function finish(){if(!active)return;active=false;app.classList.remove('playing');clearInput();music.pause();for(let id of [...controls,'happyText','arenaLabel','timing','feedback','compat','intro','dialog'])show(id,false);const d=receiptData(game.s);for(let [id,key] of [['endTitle','title'],['endMessage','message'],['endingLabel','ending'],['stars','stars'],['endScore','score'],['rank','rank']]){$(id).textContent=d[key];$(id).hidden=!d[key]}$('resultRows').replaceChildren(...d.rows.map(([k,v])=>{let row=document.createElement('div');row.className='result-row';let a=document.createElement('span'),b=document.createElement('strong');a.textContent=k;b.textContent=v;row.append(a,b);return row}));show('end');$('end').scrollTop=0;prepareReceipt(d)}
+function finish(){if(!active)return;active=false;app.classList.remove('playing');clearInput();music.pause();for(let id of [...controls,'happyText','arenaLabel','timing','feedback','compat','intro','dialog'])show(id,false);const d=receiptData(game.s);for(let [id,key] of [['endTitle','title'],['endMessage','message'],['endingLabel','ending'],['stars','stars'],['endScore','score'],['rank','rank']]){$(id).textContent=d[key];$(id).hidden=!d[key]}$('resultRows').replaceChildren(...d.rows.map(([k,v])=>{let row=document.createElement('div');row.className='result-row';let a=document.createElement('span'),b=document.createElement('strong');a.textContent=k;b.textContent=v;row.append(a,b);return row}));show('end');$('end').scrollTop=0;let cast=null;if(game.s.ending==='happy'&&!compatible){try{cast=renderReceiptArt(graphic,game.s)}catch(e){console.warn('Optional cast portrait unavailable',e)}}prepareReceipt(d,game.s.ending,cast)}
 $('retry').onclick=()=>start();
 $('settings').onclick=()=>{clearReceipt();show('end',false);show('home')};
 let receiptURL=null,receiptFile=null,receiptRevision=0,receiptSharing=false;
 function clearReceipt(){
  receiptRevision++;receiptSharing=false;receiptFile=null;if(receiptURL){URL.revokeObjectURL(receiptURL);receiptURL=null}
- show('receiptPreview',false);$('saveReceipt').disabled=true;$('saveReceipt').setAttribute('aria-busy','false');
+ show('receiptPreview',false);show('receiptImage',false);$('receiptImage').removeAttribute('src');$('receiptImage').parentElement.classList.remove('has-receipt');$('saveReceipt').disabled=true;$('saveReceipt').setAttribute('aria-busy','false');
 }
-function receiptCanvas(data){
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),W=840;
- const ink='#332b25',red='#a53731',paper='#f5e4ba',line='#ae9369';
- canvas.width=W;canvas.height=(data.score?636:538)+data.rows.length*60+170;
- const H=canvas.height,center=W/2,margin=62;
- const font=(size,bold=true)=>ctx.font=(bold?'900 ':'500 ')+size+'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
- function text(str,x,y,size,color=ink,align='center',bold=true){font(size,bold);ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(str,x,y)}
- function wrapped(str,y,size,maxWidth=690,leading=size*1.42,color=ink){
-  font(size);let rows=[],row='';for(let ch of str){if(row&&ctx.measureText(row+ch).width>maxWidth){rows.push(row);row=''}row+=ch}if(row)rows.push(row);
-  rows.forEach((r,i)=>text(r,center,y+i*leading,size,color));return y+rows.length*leading
- }
- function rule(y,dashed=false){ctx.strokeStyle=line;ctx.lineWidth=2;ctx.setLineDash(dashed?[9,8]:[]);ctx.beginPath();ctx.moveTo(margin,y);ctx.lineTo(W-margin,y);ctx.stroke();ctx.setLineDash([])}
- // Paper edge: a ticket silhouette with small torn teeth.
- ctx.fillStyle=paper;ctx.beginPath();ctx.moveTo(0,12);for(let x=0;x<=W;x+=20){ctx.lineTo(x,12);ctx.lineTo(x+10,0)}ctx.lineTo(W,12);ctx.lineTo(W,H-12);for(let x=W;x>=0;x-=20){ctx.lineTo(x,H-12);ctx.lineTo(x-10,H)}ctx.lineTo(0,H-12);ctx.closePath();ctx.fill();
- ctx.strokeStyle=red;ctx.lineWidth=3;ctx.strokeRect(26,33,W-52,H-66);
- text('冷场应对指北',center,112,65,red);text('TIGHT 2.5!',center,192,38,ink);rule(237);
- text(data.ending,center,275,28,red);
- let y=wrapped(data.title,337,48,680,60,red);
- if(data.stars){text(data.stars,center,y+19,52,'#a86b1d');text(data.score,center,y+91,68,ink);y+=130}
- text(data.rank,center,y+24,32,ink);y+=67;rule(y,true);y+=38;
- for(let [key,value] of data.rows){text(key,margin+5,y,29,ink,'left',false);text(value,W-margin-5,y,29,ink,'right');y+=60}
- rule(y-8,true);
- wrapped(data.message,y+43,27,655,39,red);
- return canvas;
-}
-function prepareReceipt(data){
- clearReceipt();const revision=receiptRevision;
- try{const canvas=receiptCanvas(data);canvas.toBlob(blob=>{
-  if(!blob||revision!==receiptRevision)return;
+async function prepareReceipt(data,ending,cast){
+ clearReceipt();const revision=receiptRevision;$('saveReceipt').setAttribute('aria-busy','true');
+ try{const art=await loadReceiptArt(ending);if(revision!==receiptRevision)return;const canvas=receiptCanvas(data,art,cast);canvas.toBlob(blob=>{
+  if(revision!==receiptRevision)return;if(!blob){$('saveReceipt').setAttribute('aria-busy','false');return}
   receiptURL=URL.createObjectURL(blob);if(typeof File==='function')receiptFile=new File([blob],'冷场应对指北-演出小票.png',{type:'image/png'});
-  $('receiptImage').src=receiptURL;$('receiptDownload').href=receiptURL;$('saveReceipt').disabled=false;
- },'image/png')}catch(e){console.warn('Receipt generation unavailable',e)}
+  $('receiptImage').src=receiptURL;$('receiptImage').alt=[data.title,data.score,data.rank,...data.rows.map(row=>row.join('：')),data.message].filter(Boolean).join('；');show('receiptImage');$('receiptImage').parentElement.classList.add('has-receipt');$('receiptDownload').href=receiptURL;$('saveReceipt').disabled=false;$('saveReceipt').setAttribute('aria-busy','false');
+ },'image/png')}catch(e){if(revision===receiptRevision)$('saveReceipt').setAttribute('aria-busy','false');console.warn('Receipt generation unavailable',e)}
 }
 function revealReceipt(){if(!receiptURL)return;show('receiptPreview');$('receiptPreview').scrollIntoView?.({block:'nearest',behavior:'smooth'})}
 $('saveReceipt').onclick=async()=>{
