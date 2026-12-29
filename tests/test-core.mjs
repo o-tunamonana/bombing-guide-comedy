@@ -14,18 +14,26 @@ console.log('PASS: seat counts, hit and deduplication, expanded side/rear travel
 
 let slow=createGame({seed:9});slow.introDone();slow.s.staffNext=Infinity;slow.step(.05,{x:0,y:0},2);assert.equal(slow.s.clock,148);console.log('PASS: countdown measures elapsed time even at low FPS');
 
-// Physics, input charge and directional projectile checks.
+// Physics, rapid paper throws and dialogue timing checks.
 const fresh=(opts={})=>{const g=createGame({seed:17,...opts});g.introDone();g.s.staffNext=Infinity;return g};
 const tick=(g,t,input={x:0,y:0})=>{for(let i=0;i<Math.ceil(t/.01);i++)g.step(.01,input)};
 let cgame=fresh();let cs=cgame.s,c=cs.chairs[3];Object.assign(cs.player,{x:c.x,z:c.z+.77,yaw:0,pitch:-.3,vx:0,vz:0});tick(cgame,.22,{x:0,y:1});assert.equal(c.state,'fly');assert.ok(c.y>0);tick(cgame,3.3);assert.equal(c.state,'rest');assert.ok(c.bounces>=1);assert.equal(c.y,0);assert.ok(Math.abs(c.x)<=5.95&&c.z>=-7.75&&c.z<=3.8);assert.equal(cs.audience[c.id].state,'flee');assert.ok(cs.chairs.some(c=>c.state==='rest'));
 let dgame=fresh();assert.ok(dgame.dodge(),'dodge is available immediately');assert.equal(dgame.dodge(),false);let pz=dgame.s.player.z;tick(dgame,.23);assert.ok(dgame.s.player.z>pz);tick(dgame,.8);assert.ok(dgame.dodge());
 let protect=fresh();let ga=protect.s.audience.find(a=>a.genuine);Object.assign(protect.s.player,{x:ga.x,z:ga.z+.9,yaw:0,pitch:-.35,eye:1.81});assert.ok(protect.attack());tick(protect,.25);assert.equal(protect.s.score,0);assert.equal(ga.state,'sit');assert.ok(protect.drain().some(e=>e.type==='protected'));
 const duel=()=>{let g=fresh({difficulty:'normal'}),n=g.s.npcs.find(n=>n.key==='peer');Object.assign(g.s.player,{x:n.x,z:n.z+1,yaw:0});assert.ok(g.interact());assert.ok(g.choose('peer'));return g};
-let peer=duel();let ps=peer.s;ps.arena.stunUntil=1e5;assert.ok(peer.attack());tick(peer,.5);let preview=peer.paperPreview();assert.ok(preview.power>.5&&preview.points.length);peer.cancelCharge();assert.equal(peer.paperPreview(),null);assert.equal(peer.release(),false);assert.equal(ps.projectiles.length,0);
-ps.player.pitch=.6;peer.attack();tick(peer,.3);assert.ok(peer.release());assert.ok(ps.projectiles[0].vy>0);tick(peer,2);assert.equal(ps.arena.hits,0);assert.ok(peer.drain().some(e=>e.type==='miss'));
-for(let i=0;i<3;i++){Object.assign(ps.arena.enemy,{x:0,z:-1.4});ps.arena.stunUntil=1e5;ps.player.pitch=-.03;assert.ok(peer.attack());tick(peer,.45);assert.ok(peer.release());tick(peer,1.6);assert.equal(ps.arena.hits,i+1)}
-assert.equal(ps.score,10);assert.equal(ps.peerDone,true);assert.ok(peer.choose('return'));assert.equal(ps.mode,'play');assert.equal(ps.projectiles.length,0);
-console.log('PASS: ballistic chairs bounce/rest, first dodge and cooldown, genuine protection, cancel charge, pitch-dependent projectile misses, three-hit peer win and return');
+let peer=duel();let ps=peer.s;
+for(let i=0;i<10;i++)assert.ok(peer.attack());assert.equal(ps.projectiles.length,10);tick(peer,.5);
+assert.equal(ps.arena.hits,10);assert.equal(ps.projectiles.length,0);assert.equal(ps.mode,'peer');assert.equal(ps.score,10);assert.equal(ps.peerDone,true);
+for(let i=0;i<20;i++)assert.ok(peer.attack());tick(peer,.75);assert.equal(ps.arena.hits,30);assert.equal(ps.overlay.lines[0],'我帮你改稿，你别搞我了行吗？');assert.equal(ps.projectiles.length,0);assert.deepEqual(ps.overlay.choices.map(c=>c.label),['放过你了','你改的啥！不行！']);
+assert.ok(Math.hypot(ps.arena.enemy.x-ps.player.x,ps.arena.enemy.z-ps.player.z)<=1.36);
+const peerPaused={elapsed:ps.arena.elapsed,clock:ps.clock,now:ps.now,enemy:{...ps.arena.enemy}};
+peer.step(.05,{x:1,y:1},100);assert.equal(ps.arena.elapsed,peerPaused.elapsed);assert.equal(ps.clock,peerPaused.clock);assert.equal(ps.now,peerPaused.now);assert.deepEqual(ps.arena.enemy,peerPaused.enemy);assert.equal(peer.attack(),false);assert.equal(peer.exitPeer(),false);
+assert.ok(peer.choose('peerContinue'));assert.equal(ps.arena.elapsed,peerPaused.elapsed);assert.equal(ps.arena.hits,30);for(let i=0;i<35;i++)assert.ok(peer.attack());tick(peer,.75);assert.equal(ps.arena.hits,65);assert.equal(ps.overlay,null);assert.equal(ps.score,10);
+peer.step(.05,{x:0,y:0},20);assert.equal(ps.arena.elapsed,20);assert.equal(ps.overlay.lines[0],'欢乐的时光总是短暂的。但你一会还能来欢乐时光');
+const timeoutClock=ps.clock;peer.step(.05,{},30);assert.equal(ps.clock,timeoutClock);assert.ok(peer.choose('return'));assert.equal(ps.mode,'play');assert.equal(ps.projectiles.length,0);
+assert.ok(peer.interact());assert.ok(peer.choose('peer'));assert.equal(ps.arena.hits,0);assert.equal(ps.arena.elapsed,0);for(let i=0;i<30;i++)peer.attack();tick(peer,.75);assert.ok(ps.overlay?.peerPlea);assert.ok(peer.choose('return'));assert.equal(ps.mode,'play');assert.equal(ps.score,10);
+assert.ok(peer.interact());assert.ok(peer.choose('peer'));assert.ok(peer.exitPeer());assert.equal(ps.mode,'play');
+console.log('PASS: rapid paper shots, simultaneous hits, one plea per round, both choices, 20s timeout, exact pause/resume, reentry and voluntary exit, one original score reward');
 const swapGame=createGame({seed:31});assert.equal(swapGame.swapWeapon(),false);swapGame.introDone();assert.equal(swapGame.swapWeapon(),true);assert.equal(swapGame.s.weapon,'stand');assert.equal(swapGame.swapWeapon(),true);assert.equal(swapGame.s.weapon,'mic');swapGame.attack();assert.equal(swapGame.swapWeapon(),false);console.log('PASS actual weapon switch and swing protection');
 for(let seed=1;seed<=12;seed++){let d=createGame({seed});d.introDone();d.s.staffNext=Infinity;const a=d.s.audience.find(a=>a.genuine);Object.assign(d.s.player,{x:a.x,z:a.z+1,yaw:0});assert.ok(d.attack());assert.ok(d.dodge());assert.ok(d.interact());assert.equal(d.s.attack,null);assert.equal(d.s.dodgeUntil,-1);const clock=d.s.clock,pos={...d.s.player};for(let i=0;i<30;i++)d.step(.05,{x:1,y:1});assert.equal(d.s.clock,clock);assert.deepEqual(d.s.player,pos);assert.equal(d.attack(),false);assert.equal(d.dodge(),false);assert.ok(d.choose('thank'));assert.equal(d.choose('thank'),false);assert.equal(d.s.found,1);d.step(.05);assert.ok(d.s.clock<clock);assert.equal(d.s.overlay,null)}console.log('PASS 12 seeded dialogue freezes, no queued attacks/dodges, no double scoring, timer resumes');
 // Each swing scores exactly once per actual target. A genuine laugh remains protected.
@@ -168,3 +176,15 @@ Object.assign(hq.player,{x:0,z:7.1,yaw:0});assert.equal(hints.interactionHint(),
 const mm=hq.npcs.find(n=>n.key==='mascot');Object.assign(hq.player,{x:mm.x,z:mm.z+1,yaw:0});assert.equal(hints.interactionHint().kind,'mascot');
 assert.ok(hints.attack());assert.equal(hints.interactionHint(),null);
 console.log('PASS multi-seed 30-second crowd dispersion, movement and collision bounds, equal unique sincere reactions, proximity/attack/dialogue hints');
+
+// Staff cursor reverses each leg without changing speed or green zone sizes.
+for (const [difficulty,rounds,width,duration] of [['easy',4,.40,1.65],['normal',3,.25,1.22],['hard',2,.15,1.22]]) {
+ const g=fresh({difficulty}),q=g.s,n=q.npcs.find(n=>n.key==='staff');Object.assign(q.player,{x:n.x,z:n.z+1,yaw:0});assert.ok(g.interact());g.choose('staff');let a=q.arena;assert.equal(a.width,width);assert.equal(a.duration,duration);assert.equal(a.roundTrips,rounds);
+ for(let i=0;i<rounds*2;i++){q.now=a.phaseAt+(i+.2)*duration;assert.ok(Math.abs(g.timing()-(i%2?.8:.2))<1e-9);g.step(.001);assert.equal(a.phase,'windup');}
+ q.now=a.phaseAt+(2*rounds-.001)*duration;const hp=q.hp;g.step(.003);assert.equal(a.phase,'recover');assert.equal(q.hp,hp-(difficulty==='easy'?4:12));
+ g.step(.02,{},.02);q.now=a.phaseAt+.66;g.step(.001);a=q.arena;
+ q.now=a.phaseAt+((rounds*2-1)+(1-(a.zone+a.width/2)))*duration;assert.ok(a.weapon==='sign'?g.attack():g.dodge());assert.equal(a.hits,1);assert.equal(a.phase,'recover');
+}
+console.log('PASS staff 4/3/2 round trips, original green widths and speed, late return success, timeout damage only after final return');
+const wrongZone=fresh({difficulty:'normal'}),station=wrongZone.s.npcs.find(n=>n.key==='staff');Object.assign(wrongZone.s.player,{x:station.x,z:station.z+1,yaw:0});wrongZone.interact();wrongZone.choose('staff');assert.equal(wrongZone.s.arena.phase,'windup');assert.equal(wrongZone.s.arena.weapon==='sign'?wrongZone.attack():wrongZone.dodge(),wrongZone.s.arena.weapon==='curtain');assert.equal(wrongZone.s.arena.phase,'recover');assert.equal(wrongZone.s.hp,88);
+const noHits=duel();noHits.step(.05,{},20);assert.equal(noHits.s.arena.hits,0);assert.ok(noHits.s.overlay.peerTimeout);assert.ok(noHits.choose('return'));console.log('PASS deliberate off-zone input fails current attempt; 20s timeout without plea');

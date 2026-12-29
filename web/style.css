@@ -34,7 +34,7 @@
 .rotate-phone{width:65px;height:111px;border:5px solid #f7e7bc;border-radius:9px;padding:6px;animation:rotate-phone 2.1s ease-in-out infinite}
 .rotate-phone div{width:100%;height:100%;border:2px solid #f7e7bc;border-radius:3px}
 @keyframes rotate-phone{0%,20%{transform:rotate(0)}65%,100%{transform:rotate(90deg)}}
-@media(orientation:portrait){#rotate{display:grid}.home{visibility:hidden}}
+
 .poster{min-width:0;padding:clamp(20px,3vw,42px);justify-content:flex-start;gap:12px;scrollbar-width:thin;scroll-padding-block:12px}
 .poster-head{border-bottom:2px solid var(--red);padding-bottom:13px}
 .poster h1{font-size:clamp(36px,5.8vw,80px);line-height:1.04;margin:0 0 6px;transform:rotate(-2deg)}
@@ -169,3 +169,10 @@ html,body{position:relative;overflow:hidden;overscroll-behavior:none;-webkit-tex
 }
 @keyframes talk-small{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#talkHint{animation:none}}
+
+/* Peer paper round and non-handheld portrait windows. */
+#exitPeer{position:absolute;z-index:7;top:calc(var(--edge) + 128px);right:var(--edge);padding:6px 10px;font-size:13px;background:#f5e4b9}
+#dialog.peer-plea .bubble,#dialog.peer-timeout .bubble{font-size:clamp(18px,3.4vh,28px);font-weight:800}
+#dialog.peer-plea #choices button,#dialog.peer-timeout #choices button{min-height:42px;font-size:clamp(15px,2.7vh,20px)}
+@media(max-height:490px){#exitPeer{top:calc(var(--edge) + 98px);font-size:12px;padding:5px 8px}}
+@media(orientation:portrait){#app:not(.portrait-mode) .home{grid-template-columns:1fr;grid-template-rows:1fr;overflow:auto}#app:not(.portrait-mode) .menu{border-right:0;min-width:0}#app:not(.portrait-mode) .home-image{display:none}#app:not(.portrait-mode) #timing{width:min(68vw,410px);bottom:23%}#app:not(.portrait-mode) #dialog.has-speaker .speech{width:min(90%,470px);margin:auto}#app:not(.portrait-mode) #talkHint{bottom:clamp(170px,24vh,240px);width:70%;max-width:90%;left:50%;min-width:0}#app:not(.portrait-mode) .action-cluster{gap:5px;right:9px}#app:not(.portrait-mode) .round{width:clamp(42px,11vw,80px)}#app:not(.portrait-mode) .round.attack{width:clamp(62px,18vw,110px)}#app:not(.portrait-mode) #stick{width:clamp(70px,22vw,140px);left:9px}}
