@@ -1,10 +1,10 @@
 # 冷场应对指北 · TIGHT 2.5!
 
-> 五分钟的怨气，两分半释放。
+> 五分钟没响？两分半释然！
 >
-> Five minutes of frustration. Two and a half minutes to let it go.
+> Five minutes of silence? Two and a half to let it go!
 
-**[在线试玩 / Play the game](https://bombing-guide-comedy.vercel.app/)** · **[项目介绍 / About](https://bombing-guide-comedy.vercel.app/about.html)**
+**[在线试玩 / Play the game](https://cold-stage-guide-final.unaqian5566.chatgpt.site/)** · **[项目介绍 / About](https://cold-stage-guide-final.unaqian5566.chatgpt.site/about)**
 
 ![原创小剧场与黏土观众模型预览](web/assets/theater-first-person.png)
 
