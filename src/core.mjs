@@ -70,8 +70,18 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  function timing(){const a=s.arena;if(!a||a.phase!=='windup')return 0;const leg=clamp((s.now-a.phaseAt)/a.duration,0,a.roundTrips*2);return 1-Math.abs(leg%2-1)}
  function failTiming(){const a=s.arena;a.phase='recover';a.phaseAt=s.now;s.hp=Math.max(0,s.hp-(s.difficulty==='easy'?4:12));emit('hurt',{weapon:a.weapon})}
  function counter(type){const a=s.arena;if(!a||a.phase!=='windup')return false;const p=timing(),right=a.weapon==='sign'?type==='attack':type==='dodge';if(!right){emit('wrong',{weapon:a.weapon});return false}if(p<a.zone||p>a.zone+a.width){emit(p<a.zone?'early':'late');failTiming();return false}a.hits++;a.phase='recover';a.phaseAt=s.now;s.hitstop=.075;emit('counter',{hits:a.hits});if(a.hits>=a.required){s.staffWins++;s.score+=15;a.phase='won';a.finishAt=s.now+.65}return true}
- // A tap launches one comic paper ball; it homes toward the peer independently of other papers.
- function throwPaper(){const a=s.arena;if(s.mode!=='peer'||!a||a.phase!=='chase'||s.overlay||s.paused||a.elapsed>=PEER_DURATION)return false;const p=s.player,dx=a.enemy.x-p.x,dz=a.enemy.z-p.z,d=Math.hypot(dx,dz)||1;s.projectiles.push({x:p.x+dx/d*.35,z:p.z+dz/d*.35,y:p.eye-.2,age:0});emit('throw');return true}
+ // One independent, ballistic paper per tap or hold repeat. Direction is
+ // fixed when thrown, never adjusted toward the moving target.
+ const GRAVITY=4.6,PAPER_SPEED=21;
+ function throwSpec(){const p=s.player,yaw=p.yaw,pitch=p.pitch,v=PAPER_SPEED;return{x:p.x-Math.sin(yaw)*.27,z:p.z-Math.cos(yaw)*.27,y:p.eye-.12,dx:-Math.sin(yaw)*Math.cos(pitch)*v,dz:-Math.cos(yaw)*Math.cos(pitch)*v,vy:Math.sin(pitch)*v,age:0}}
+ function paperAt(b,t){return{x:b.x+b.dx*t,z:b.z+b.dz*t,y:b.y+b.vy*t-.5*GRAVITY*t*t}}
+ function paperOut(b){return b.y<.05||Math.abs(b.x)>5.1||Math.abs(b.z)>6.15||b.age>3}
+ // Swept collision relative to the enemy's movement: fast shots cannot
+ // tunnel through a target, and papers that miss never award a hit.
+ function paperContact(b,next,ex,ez,e){const x=b.x-ex,z=b.z-ez,dx=next.x-b.x-(e.x-ex),dz=next.z-b.z-(e.z-ez),t=clamp(-(x*dx+z*dz)/(dx*dx+dz*dz||1),0,1),y=lerp(b.y,next.y,t);return Math.hypot(x+dx*t,z+dz*t)<.58&&y>.32&&y<2.02?y:null}
+ function peerCanThrow(){const a=s.arena;return s.mode==='peer'&&a?.phase==='chase'&&!s.overlay&&!s.paused&&a.elapsed<PEER_DURATION}
+ function throwPaper(){if(!peerCanThrow())return false;s.projectiles.push(throwSpec());emit('throw');return true}
+ function paperPreview(){if(!peerCanThrow())return null;const b=throwSpec(),e=s.arena.enemy,points=[];let last=b,valid=false;for(let i=1;i<=24;i++){const next=paperAt(b,i*.07);if(paperContact(last,next,e.x,e.z,e)!==null)valid=true;if(paperOut(next))break;points.push(next);last=next}return{power:1,points,valid}}
  function peerPlea(){const a=s.arena,p=s.player,e=a.enemy;a.pleaShown=true;a.phase='plea';a.beforePlea={...e};s.projectiles=[];e.x=clamp(p.x-Math.sin(p.yaw)*1.35,-4.7,4.7);e.z=clamp(p.z-Math.cos(p.yaw)*1.35,-5.7,5.7);e.yaw=yawTo(e,p);e.speed=0;setOpen('同行',['我帮你改稿，你别搞我了行吗？'],[{id:'return',label:'放过你了'},{id:'peerContinue',label:'你改的啥！不行！'}],{peerPlea:true})}
  function peerTimeout(){const a=s.arena;a.elapsed=PEER_DURATION;a.phase='finished';s.projectiles=[];setOpen('欢乐时光',['欢乐的时光总是短暂的。但你一会还能来欢乐时光'],[{id:'return',label:'返回观众席'}],{peerTimeout:true})}
  function exitPeer(){if(s.mode!=='peer'||s.paused||s.overlay)return false;leaveArena();return true}
@@ -79,7 +89,7 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  let ox=e.x,oz=e.z;if(s.now>a.stunUntil){let dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz)||1,side=Math.sin(s.now*2.2)*1.35,ex=dx/d*2.15+dz/d*side,ez=dz/d*2.15-dx/d*side;
  if(Math.abs(e.x)>3.7&&Math.sign(ex)===Math.sign(e.x))ex=-Math.sign(e.x)*.8;if(Math.abs(e.z)>4.75&&Math.sign(ez)===Math.sign(e.z))ez=-Math.sign(e.z)*1.05;let nx=clamp(e.x+ex*dt,-4.1,4.1),nz=clamp(e.z+ez*dt,-5.1,5.1);if(dist({x:nx,z:nz},p)>.83){e.x=nx;e.z=nz}e.yaw=Math.atan2(ox-e.x,oz-e.z)}
  e.speed=Math.hypot(e.x-ox,e.z-oz)/Math.max(dt,.001);
- const remaining=[];for(const b of s.projectiles){const dx=e.x-b.x,dz=e.z-b.z,dy=1.35-b.y,d=Math.hypot(dx,dy,dz),travel=24*dt;b.age+=dt;if(d<=travel+.32){a.hits++;s.peerHitsTotal++;a.stunUntil=s.now+.20;emit('paperHit',{hits:a.hits,x:e.x,z:e.z,y:1.35});if(a.hits>=3&&!s.peerDone){s.peerDone=true;s.score+=10}if(a.hits===PEER_PLEA_HITS&&!a.pleaShown){peerPlea();return}}else{b.x+=dx/d*travel;b.y+=dy/d*travel;b.z+=dz/d*travel;remaining.push(b)}}
+ const remaining=[];for(const b of s.projectiles){const next=paperAt(b,dt),contact=paperContact(b,next,ox,oz,e);b.age+=dt;Object.assign(b,next);b.vy-=GRAVITY*dt;if(contact!==null){a.hits++;s.peerHitsTotal++;a.stunUntil=s.now+.20;emit('paperHit',{hits:a.hits,x:e.x,z:e.z,y:contact});if(a.hits>=3&&!s.peerDone){s.peerDone=true;s.score+=10}if(a.hits===PEER_PLEA_HITS&&!a.pleaShown){peerPlea();return}}else if(paperOut(b)){emit('miss')}else remaining.push(b)}
  s.projectiles=remaining;
  }else{e.yaw=yawTo(e,p);if(a.phase==='windup'&&s.now-a.phaseAt>=a.duration*a.roundTrips*2)failTiming();else if(a.phase==='recover'&&s.now-a.phaseAt>.65)startTiming()}
  }
@@ -101,5 +111,5 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  else updateArena(dt);
  }
  function togglePause(){if(s.overlay)return false;if(s.mode==='play'||s.mode==='peer'||s.mode==='staff'){s.paused=!s.paused;return s.paused}return false}
- return {s,step,introDone,aim,attack,swapWeapon,dodge,interact,choose,exitPeer,paperPreview:()=>null,timing,nearby,interactionHint,eligible,togglePause,end,drain:()=>s.events.splice(0),resetVelocity(){s.player.vx=0;s.player.vz=0}}
+ return {s,step,introDone,aim,attack,swapWeapon,dodge,interact,choose,exitPeer,paperPreview,timing,nearby,interactionHint,eligible,togglePause,end,drain:()=>s.events.splice(0),resetVelocity(){s.player.vx=0;s.player.vz=0}}
 }

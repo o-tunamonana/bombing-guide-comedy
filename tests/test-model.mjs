@@ -39,6 +39,13 @@ const talk=createGame({seed:22});talk.introDone();g.startNew();const q=talk.s;
 const freshRegion={left:-.94,right:-.08,bottom:-.92,top:.92};
 const topRegion={left:-.9,right:.9,bottom:.14,top:.94};
 const projectBounds=(box,root,region)=>{root.updateWorldMatrix(true,true);g.cam.updateMatrixWorld(true);for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(root.matrixWorld).project(g.cam);assert.ok(p.x>=region.left-.001&&p.x<=region.right+.001&&p.y>=region.bottom-.001&&p.y<=region.top+.001,JSON.stringify({p,region}))}};
+const assertCloseup=(dc,region,kind)=>{
+ const {box}=dc.cache,root=dc.currentRoot,pts=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])pts.push(new T.Vector3(x,y,z).applyMatrix4(root.matrixWorld).project(g.cam));
+ const headSpan=Math.max(...pts.map(p=>p.y))-Math.min(...pts.map(p=>p.y));
+ const feet=new T.Vector3(0,0,0).applyMatrix4(root.matrixWorld).project(g.cam);
+ assert.ok(headSpan>=.42*(region.top-region.bottom),`head too small: ${kind} ${headSpan}`);
+ assert.ok(feet.y<region.bottom,`full body visible: ${kind} ${feet.y}`);
+};
 for(const [aspect,region] of [[2.05,freshRegion],[.56,topRegion]]){
  g.cam.aspect=aspect;g.dialogueRegion=region;
  for(const kind of ['奶蛙','同行','场务','真心笑的观众']){
@@ -46,13 +53,13 @@ for(const [aspect,region] of [[2.05,freshRegion],[.56,topRegion]]){
   // A chair and a wall-sized obstacle in the usual camera path.
   Object.assign(q.chairs[0],{x:1.12,z:-.45,state:'still',y:0,rx:0,rz:0});
   q.overlay={kind,...(kind==='真心笑的观众'?{id:person.id}:{})};g.update(q,0,9.8);const dc=g.dialogueCamera;
-  assert.ok(dc.currentRoot&&dc.currentRoot.visible);projectBounds(dc.cache.box,dc.currentRoot,region);
+  assert.ok(dc.currentRoot&&dc.currentRoot.visible);projectBounds(dc.cache.box,dc.currentRoot,region);assertCloseup(dc,region,kind);
   assert.equal(q.chairs[0].state,'still');assert.equal(q.chairs[0].x,1.12);
   q.overlay=null;g.update(q,0,9.8);assert.equal(g.chairs[0].pivot.visible,true);assert.equal(dc.currentRoot,null);
  }
 }
 g.dialogueRegion=freshRegion;g.cam.aspect=2.05;
-for(const mode of ['peer','staff']){q.mode=mode;q.arena={enemy:{x:4.1,z:4.9,yaw:0,speed:0},weapon:'sign'};q.overlay={kind:mode==='peer'?'同行':'场务',peerPlea:mode==='peer'};g.update(q,0,9.8);const dc=g.dialogueCamera;assert.equal(dc.currentRoot,g.actors[mode].root);projectBounds(dc.cache.box,dc.currentRoot,freshRegion)}
+for(const mode of ['peer','staff']){q.mode=mode;q.arena={enemy:{x:4.1,z:4.9,yaw:0,speed:0},weapon:'sign'};q.overlay={kind:mode==='peer'?'同行':'场务',peerPlea:mode==='peer'};g.update(q,0,9.8);const dc=g.dialogueCamera;assert.equal(dc.currentRoot,g.actors[mode].root);projectBounds(dc.cache.box,dc.currentRoot,freshRegion);assertCloseup(dc,freshRegion,mode)}
 // Simulate a crowded scene with an unavoidable foreground layer; verify safety
 // pass draws only speaker geometry and restores all renderer/layer state.
 const dc=g.dialogueCamera,root=dc.currentRoot,oldMask=g.cam.layers.mask;let draws=[],clears=0;
@@ -64,7 +71,8 @@ console.log('PASS all four speaker types in landscape and portrait, arena edge d
 
 // An unavoidable wraparound prop must be temporarily hidden, not moved.
 q.mode='play';const mn2=q.npcs.find(n=>n.key==='mascot');Object.assign(mn2,{x:0,z:0});g.dialogueRegion=freshRegion;g.cam.aspect=2;
-const shell=new T.Mesh(new T.SphereGeometry(1.45,18,12),new T.MeshBasicMaterial({side:T.DoubleSide}));shell.position.set(0,.75,0);g.room.add(shell);q.overlay={kind:'奶蛙'};
+q.overlay={kind:'奶蛙'};g.update(q,0,9.8);const closeup=g.dialogueCamera.cache;
+const shell=new T.Mesh(new T.SphereGeometry(closeup.distance*.65,18,12),new T.MeshBasicMaterial({side:T.DoubleSide}));shell.position.copy(closeup.center);g.room.add(shell);q.overlay={kind:'奶蛙'};
 g.update(q,0,9.8);assert.ok(g.dialogueCamera.cache.blockers.includes(shell),'must identify surrounding prop');assert.equal(shell.visible,false);const shellPosition=shell.position.clone();
 g.update(q,0,9.8);assert.equal(shell.visible,false);assert.ok(shell.position.equals(shellPosition));q.overlay=null;g.update(q,0,9.8);assert.equal(shell.visible,true);assert.ok(shell.position.equals(shellPosition));g.room.remove(shell);shell.geometry.dispose();shell.material.dispose();
 console.log('PASS completely blocked camera hides prop during dialogue only; visibility and position restored');

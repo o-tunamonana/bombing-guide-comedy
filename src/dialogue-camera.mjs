@@ -6,10 +6,20 @@ const meshBox=(mesh,precise=false)=>{
  if(mesh.isSkinnedMesh){if(precise){mesh.skeleton?.update();mesh.computeBoundingBox()}else if(!mesh.boundingBox)mesh.computeBoundingBox();return mesh.boundingBox}
  if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();return mesh.geometry.boundingBox;
 };
-function localVisibleBounds(root){
- root.updateWorldMatrix(true,true);const inverse=root.matrixWorld.clone().invert(),bounds=new T.Box3();
- root.traverseVisible(node=>{if(!node.isMesh)return;const box=meshBox(node,true);if(box&&!box.isEmpty())bounds.union(box.clone().applyMatrix4(inverse.clone().multiply(node.matrixWorld)))});
- return bounds.isEmpty()?new T.Box3(v(-.4,0,-.3),v(.4,1.6,.3)):bounds;
+// Frame the clay face instead of the full body. Audience heads are separate
+// groups; the rigged NPCs use the vertices attached to their head bone.
+function headBounds(root,visual,kind){
+ root.updateWorldMatrix(true,true);const inverse=root.matrixWorld.clone().invert(),bounds=new T.Box3(),point=v();
+ if(visual?.head){visual.head.traverseVisible(node=>{if(!node.isMesh)return;const box=meshBox(node,true);if(box&&!box.isEmpty())bounds.union(box.clone().applyMatrix4(inverse.clone().multiply(node.matrixWorld)))})}
+ else root.traverseVisible(mesh=>{
+  if(!mesh.isSkinnedMesh)return;const head=mesh.skeleton.bones.findIndex(b=>b.name.toLowerCase()==='head');if(head<0)return;
+  const index=mesh.geometry.attributes.skinIndex,weight=mesh.geometry.attributes.skinWeight,position=mesh.geometry.attributes.position;
+  if(!index||!weight||!position)return;mesh.skeleton.update();
+  const matrix=inverse.clone().multiply(mesh.matrixWorld);
+  for(let i=0;i<position.count;i++){let influence=0;for(let j=0;j<4;j++)if(index.getComponent(i,j)===head)influence+=weight.getComponent(i,j);if(influence>.5)bounds.expandByPoint(mesh.getVertexPosition(i,point).applyMatrix4(matrix))}
+ });
+ if(bounds.isEmpty()){const y=kind==='mascot'?1.03:1.48;return new T.Box3(v(-.34,y-.32,-.30),v(.34,y+.32,.30))}
+ return bounds;
 }
 function regionFor(r,aspect){
  const fallback=aspect<1?{left:-.9,right:.9,bottom:.10,top:.94}:{left:-.94,right:-.06,bottom:-.92,top:.92};
@@ -25,14 +35,15 @@ function pose(cam,root,box,angle,region){
  const center=box.getCenter(v()).applyMatrix4(root.matrixWorld),points=corners(box).map(p=>p.applyMatrix4(root.matrixWorld));
  const direction=v(Math.sin(angle),.06,Math.cos(angle)).normalize();
  cam.fov=48;
- // Fit the entire visible speaker into the real panel-free rectangle. Use the
+ // Fit the head close-up into the real panel-free rectangle. Use the
  // same projection on the final render so portrait/narrow screens also fit.
- const ok=()=>points.every(p=>{let q=p.clone().project(cam);return q.x>=region.left+.025&&q.x<=region.right-.025&&q.y>=region.bottom+.025&&q.y<=region.top-.025&&q.z<1&&q.z>-1});
+ const mx=(region.right-region.left)*.09,my=(region.top-region.bottom)*.09;
+ const ok=()=>points.every(p=>{let q=p.clone().project(cam);return q.x>=region.left+mx&&q.x<=region.right-mx&&q.y>=region.bottom+my&&q.y<=region.top-my&&q.z<1&&q.z>-1});
  let low=.35,high=2;
  const place=d=>{cam.position.copy(center).addScaledVector(direction,d);cam.lookAt(center);projectShift(cam,region)};
  place(high);while(!ok()&&high<100){high*=1.5;place(high)}
  for(let i=0;i<15;i++){const mid=(low+high)/2;place(mid);if(ok())high=mid;else low=mid}
- place(high*1.07);return {center,points,distance:high*1.07,position:cam.position.clone(),quaternion:cam.quaternion.clone()};
+ const distance=high*1.07;place(distance);return {center,points,distance,position:cam.position.clone(),quaternion:cam.quaternion.clone()};
 }
 function collectObstacles(graphic,root,world){
  const entries=[];
@@ -45,7 +56,7 @@ function collectObstacles(graphic,root,world){
 function blockersAt(cam,root,box,entries){
  const ray=new T.Raycaster(),blocked=new Set(),tmp=v();
  const min=box.min,max=box.max,front=max.z;
- // Face, shoulders, body and outline probes. Exact geometry tests follow a
+ // Face and head-outline probes. Exact geometry tests follow a
  // bounding-box rejection so a large baked set does not cause false occlusion.
  for(const fx of [.12,.5,.88])for(const fy of [.12,.38,.65,.86]){
   const p=v(T.MathUtils.lerp(min.x,max.x,fx),T.MathUtils.lerp(min.y,max.y,fy),front).applyMatrix4(root.matrixWorld);
@@ -79,7 +90,7 @@ export class DialogueCamera{
   const world=subject.arena?g.arena:g.room;
   if(this.cache?.overlay!==s.overlay||this.cache?.root!==root||this.cache?.signature!==signature){
    g.scene.updateMatrixWorld(true);
-   const box=localVisibleBounds(root),entries=collectObstacles(g,root,world);
+   const box=headBounds(root,visual,subject.key),entries=collectObstacles(g,root,world);
    const origin=root.getWorldPosition(v()),base=origin.z>5.9?Math.PI:0;
    let best=null;for(const delta of [0,.58,-.58,1.15,-1.15,1.75,-1.75,Math.PI]){
     const angle=base+delta,result=pose(cam,root,box,angle,region);
