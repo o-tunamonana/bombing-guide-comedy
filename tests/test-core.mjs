@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createGame} from '../src/core.mjs';
+import {createGame,CHAIR_BOUNCE,STAFF_FIRST,STAFF_INTERVAL} from '../src/core.mjs';
 let g=createGame({seed:7}),s=g.s;
 const advance=(secs,input)=>{for(let i=0;i<Math.round(secs/.025);i++)g.step(.025,input)};
 assert.equal(s.audience.length,35);assert.equal(s.chairs.length,35);assert.ok([2,3].includes(s.genuineCount));
@@ -33,8 +33,8 @@ const multi=fresh();multi.s.audience.forEach(a=>a.state='soul');
 const crowd=multi.s.audience.slice(0,7);const coordinates=[[0,-1.25],[1.12,-1.25],[-1.12,-1.25],[1.65,-1.42],[-1.65,-1.42],[0,-2.3],[0,1]];
 crowd.forEach((a,i)=>Object.assign(a,{state:'sit',genuine:i===5,x:coordinates[i][0],z:coordinates[i][1]}));
 Object.assign(multi.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(multi.swapWeapon());assert.ok(multi.attack());tick(multi,.26);
-let batch=multi.drain();assert.equal(multi.s.score,5);assert.equal(batch.filter(e=>e.type==='hit').length,5);assert.deepEqual(batch.filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points,e.weapon]),[[5,5,'stand']]);assert.equal(crowd[5].state,'sit');assert.equal(crowd[6].state,'sit');tick(multi,.8);multi.attack();tick(multi,.26);assert.equal(multi.s.score,5);
-const double=fresh();double.s.audience.forEach(a=>a.state='soul');double.s.audience.slice(0,3).forEach((a,i)=>Object.assign(a,{state:'sit',genuine:false,x:[-.38,.38,1.44][i],z:-1.45}));Object.assign(double.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(double.attack());tick(double,.15);assert.equal(double.s.score,2);assert.deepEqual(double.drain().filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points]),[[2,2]]);assert.equal(double.s.audience[2].state,'sit');
+let batch=multi.drain();assert.equal(multi.s.score,5);assert.equal(batch.filter(e=>e.type==='hit').length,5);assert.deepEqual(batch.filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points,e.weapon]),[[5,5,'stand']]);assert.notEqual(crowd[5].state,'soul');assert.notEqual(crowd[6].state,'soul');tick(multi,.8);multi.attack();tick(multi,.26);assert.ok(multi.s.score>=5);assert.ok(multi.drain().filter(e=>e.type==='hit').every(e=>!batch.some(o=>o.type==='hit'&&o.id===e.id)));assert.notEqual(crowd[5].state,'soul');
+const double=fresh();double.s.audience.forEach(a=>a.state='soul');double.s.audience.slice(0,3).forEach((a,i)=>Object.assign(a,{state:'sit',genuine:false,x:[-.38,.38,1.44][i],z:-1.45}));Object.assign(double.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(double.attack());tick(double,.15);assert.equal(double.s.score,2);assert.deepEqual(double.drain().filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points]),[[2,2]]);assert.equal(double.s.audience[2].state,'flee');
 console.log('PASS stand five-hit sweep, genuine protection, behind-target exclusion, no repeat score, mic adjacent double-hit');
 
 // Ending workflow A: clearing the audience is not an ending; only an explicit
@@ -53,7 +53,7 @@ clear.s.score=clear.s.total-1;
 Object.assign(clear.s.player,{x:last.x,z:last.z+1.25,yaw:0,pitch:-.2,eye:1.81});
 assert.ok(clear.attack());tick(clear,.25);
 assert.equal(last.state,'soul');assert.equal(clear.s.score,clear.s.total);
-assert.equal(clear.s.mode,'play');assert.equal(clear.s.ending,null);
+assert.equal(clear.s.mode,'play');assert.equal(clear.s.ending,null);assert.equal(clear.s.overlay.clearRound,1);assert.ok(clear.choose('clearNo'));
 const remaining=clear.s.clock;tick(clear,.5);assert.ok(clear.s.clock<remaining);
 assert.ok(!clear.drain().some(e=>e.type==='end'));
 assert.equal(clear.choose('happy'),false);
@@ -92,3 +92,46 @@ const invalid=fresh();collectGenuine(invalid);assert.ok(invalid.interact());inva
 assert.equal(invalid.choose('happy'),false);assert.equal(invalid.s.ending,null);
 assert.ok(invalid.choose('stay'));invalid.step(.01);assert.equal(invalid.s.ending,'time');
 console.log('PASS ending workflow A: clear continues, premature/direct happy blocked, found-all timeout normal, stay/reopen, NPC still accessible, explicit departure only, knockout priority, ending idempotence');
+
+// Three separate confirmation rounds, no repeat after declining, normal score on final yes.
+for(const refusal of [1,2,3,0]){
+ const g=fresh();const q=g.s;for(const a of q.audience)if(!a.genuine)a.state='soul';q.forced=q.total;q.score=q.total;
+ g.step(.01);const clock=q.clock,score=q.score;
+ for(let i=1;i<=3;i++){
+  assert.equal(q.overlay.clearRound,i);assert.deepEqual(q.overlay.choices.map(c=>c.label),['要','不要']);
+  if(refusal===i){assert.ok(g.choose('clearNo'));break}
+  assert.ok(g.choose('clearYes'));
+ }
+ if(refusal){assert.equal(q.mode,'play');assert.equal(q.overlay,null);tick(g,.5);assert.ok(q.clock<clock);assert.equal(q.overlay,null);assert.equal(q.score,score);collectGenuine(g);assert.ok(g.interact());assert.ok(g.choose('happy'));assert.equal(q.ending,'happy')}
+ else{assert.equal(q.mode,'end');assert.equal(q.ending,'time');assert.equal(q.score,score);assert.equal(q.clock,clock);assert.equal(g.choose('clearYes'),false)}
+}
+const panic=fresh();const target=panic.s.audience.find(a=>!a.genuine);
+Object.assign(panic.s.player,{x:target.x,z:target.z+1.25,yaw:0,pitch:-.2,eye:1.81});
+assert.ok(panic.attack());tick(panic,.26);assert.equal(panic.s.panic,true);const living=panic.s.audience.filter(a=>a.state!=='soul');
+assert.ok(living.every(a=>a.state==='flee'));const initial=living.map(a=>[a.x,a.z]);tick(panic,2);
+assert.ok(living.filter((a,i)=>Math.hypot(a.x-initial[i][0],a.z-initial[i][1])>.3).length>=living.length*.8);
+assert.ok(panic.s.audience.filter(a=>a.genuine).every(a=>a.state!=='soul'));
+const bounce=fresh();let chair=bounce.s.chairs[0];Object.assign(chair,{state:'fly',x:5.94,z:3.6,y:1,vx:3,vz:0,vy:0,wx:0,wz:0});bounce.step(.02);assert.equal(chair.vx,-3*CHAIR_BOUNCE);
+Object.assign(chair,{x:5,z:3.6,y:.01,vx:0,vz:0,vy:-5});bounce.step(.02);assert.ok(Math.abs(chair.vy-(5+10.8*.02)*CHAIR_BOUNCE)<1e-9);
+const staff=createGame({seed:17});staff.introDone();assert.equal(staff.s.staffNext,STAFF_FIRST);staff.step(.02,{x:0,y:0},STAFF_FIRST+.01);assert.equal(staff.s.overlay.kind,'场务');assert.ok(Math.abs(staff.s.staffNext-staff.s.elapsed-STAFF_INTERVAL)<1e-9);
+const mascotTexts=new Set();
+for(let seed=1;seed<=12;seed++){
+ const g=fresh({seed});const n=g.s.npcs.find(n=>n.key==='mascot');
+ Object.assign(g.s.player,{x:n.x,z:n.z+1,yaw:0,pitch:-.4,eye:1.81});
+ assert.ok(g.interact());mascotTexts.add(g.s.overlay.lines.join(''));assert.ok(g.choose('close'));
+}
+assert.equal(mascotTexts.size,2);
+for(const answer of ['mascotYes','mascotNo']){
+ const g=fresh();const q=g.s,n=q.npcs.find(n=>n.key==='mascot');Object.assign(q.player,{x:n.x,z:n.z+1,yaw:0,pitch:-.4,eye:1.81});
+ if(answer==='mascotYes'){assert.ok(g.attack());tick(g,.14)}else{assert.ok(g.interact());assert.ok(g.choose('mascotAttack'))}
+ assert.equal(q.mascot.phase,'chase');
+ // Move away; mascot must cover distance rather than score a remote hit.
+ Object.assign(q.player,{x:n.x,z:n.z+2.6});const old=n.z;tick(g,.2);assert.ok(n.z>old+.35);assert.equal(q.mascot.hits,0);
+ Object.assign(q.player,{x:n.x,z:n.z+1,vx:0,vz:0});
+ for(let i=0;i<250&&!q.overlay;i++)g.step(.025);
+ assert.equal(q.mascot.hits,3);assert.equal(q.overlay.lines[0],'你忍心吗？还忍心打吗？');
+ assert.deepEqual(g.drain().filter(e=>e.type==='mascotHurt').map(e=>e.hits),[1,2,3]);assert.equal(q.hp,100);assert.equal(q.score,0);
+ assert.ok(g.choose(answer));assert.equal(q.overlay.lines[0],answer==='mascotYes'?'你不好笑。':'你会成为喜剧之王。');assert.ok(g.choose('close'));assert.equal(q.mode,'play');assert.equal(q.mascot.phase,'idle');
+}
+const evade=fresh();let en=evade.s.npcs.find(n=>n.key==='mascot');Object.assign(evade.s.player,{x:en.x,z:en.z+1,yaw:0});evade.interact();evade.choose('mascotAttack');tick(evade,.31);assert.equal(evade.s.mascot.phase,'windup');tick(evade,.30);assert.ok(evade.dodge());tick(evade,.15);assert.equal(evade.s.mascot.hits,0);assert.ok(evade.drain().some(e=>e.type==='mascotMiss'));
+console.log('PASS new clear confirmations, all-crowd panic, genuine survival, 60% restitution, 20% staff frequency, mascot random dialogue/chase/dodge/three hits and both answers');

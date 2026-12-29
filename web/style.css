@@ -145,3 +145,7 @@ html,body{position:relative;overflow:hidden;overscroll-behavior:none;-webkit-tex
 #end #receiptImage{display:block;width:100%;height:auto;object-fit:contain;touch-action:pan-y;-webkit-touch-callout:default;user-select:auto}
 #end #receiptPreview{background:#fbecd6;color:#382d26;text-align:center}
 #end #receiptPreview p{margin:0;font-size:14px}
+
+/* A short, non-blocking comic impact when the mascot's chair lands. */
+#app.mascot-impact #world::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;border:clamp(8px,2.6vw,30px) solid #b53629;box-shadow:inset 0 0 0 5px #f4c455;animation:mascot-impact .48s ease-out both}
+@keyframes mascot-impact{0%{opacity:.95;transform:scale(1.035)}35%{opacity:.68;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
