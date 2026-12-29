@@ -4,7 +4,7 @@
 >
 > Five minutes of frustration. Two and a half minutes to let it go.
 
-**[在线试玩 / Play the game](https://cold-stage-guide-final.unaqian5566.chatgpt.site/)** · **[项目介绍 / About](https://cold-stage-guide-final.unaqian5566.chatgpt.site/about)**
+**[在线试玩 / Play the game](https://bombing-guide-comedy.vercel.app/)** · **[项目介绍 / About](https://bombing-guide-comedy.vercel.app/about.html)**
 
 ![原创小剧场与黏土观众模型预览](web/assets/theater-first-person.png)
 
