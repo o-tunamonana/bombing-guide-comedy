@@ -59,9 +59,17 @@ export class Graphic {
  for(let eye of v.eyePairs){eye.g.scale.y=Math.max(.1,(1-e.blink*.94)*(e.laughing?.7:e.shocked?1.1:1));if(eye.pupil&&eye.base){eye.pupil.position.copy(eye.base);eye.pupil.position.x+=T.MathUtils.clamp(headDelta*.009,-.016,.016)}}
  v.browPos.forEach(({o,y,rz},i)=>{o.position.y=y+(e.shocked?.032:e.laughing?.01:0);o.rotation.z=rz+(e.shocked?(i%2?-.16:.16):0)});
  const open=e.shocked||e.laughing&&e.laugh>.65;v.smile.visible=e.laughing&&!open;v.open.visible=open;v.open.scale.y=e.shocked?.043:.024+e.laugh*.023;v.tongue.visible=e.laughing;if(v.mouth)v.mouth.visible=!open&&!v.smile.visible;
- const bob=Math.abs(stride)*.055+(e.laughing?.014*Math.sin(t*11+a.phase):0);v.legs.visible=rise<.50;v.standing.visible=rise>=.50;v.body.position.y=.20*rise+bob;v.head.position.y=v.headY+.20*rise+bob;v.body.rotation.x=standing?-.065*pace:0;
+ const action=s.now<(a.actionUntil??0)?a.action:null,act=action?Math.sin(Math.PI*T.MathUtils.clamp((s.now-a.actionAt)/(a.actionUntil-a.actionAt||1),0,1)):0,gesture=e.gesture;
+ const bob=Math.abs(stride)*.055+(e.laughing?.014*Math.sin(t*11+a.phase):0)+(gesture==='C'?.04*Math.abs(Math.sin(t*9)):0);v.legs.visible=rise<.50;v.standing.visible=rise>=.50;v.body.position.y=.20*rise+bob;v.head.position.y=v.headY+.20*rise+bob;v.body.rotation.x=standing?-.065*pace:0;
  v.arms.forEach((arm,i)=>{let side=i?1:-1;arm.rotation.x=standing?-.3*rise+side*.46*stride:e.laughing?.065*Math.sin(t*10+a.phase+i):0;arm.rotation.z=standing?side*(.20+.32*pace+.12*Math.cos(phase+i)):e.laughing?side*.085*e.laugh:0});
- v.feet.forEach((f,i)=>{f.rotation.x=stride*(i?-.53:.53);f.position.y=.82+bob});v.pivot.position.y=0;v.pivot.scale.setScalar(1);
+ if(gesture==='B'&&Math.hypot(p.x-a.x,p.z-a.z)<2.8){v.arms[1].rotation.z=1.9+.28*Math.sin(t*10);v.arms[1].rotation.x=-.42;v.arms[0].rotation.z=-.25}
+ if(gesture==='C'){const clap=.5+.5*Math.sin(t*13+a.phase);v.arms.forEach((arm,i)=>{arm.rotation.x=-1.25;arm.rotation.z=(i?1:-1)*(.44-.78*clap)})}
+ if(action==='flail'){v.arms.forEach((arm,i)=>{arm.rotation.z=(i?1:-1)*(1.25+.38*Math.sin(t*15+i));arm.rotation.x=-.65*act})}
+ if(action==='look'){v.head.rotation.y=T.MathUtils.clamp(headDelta+Math.sin(t*5)*.55,-1.35,1.35)}
+ if(action==='pant'){v.body.rotation.x=.22*act;v.head.rotation.x=.16*act;v.arms.forEach((arm,i)=>{arm.rotation.x=-.55*act;arm.rotation.z=(i?1:-1)*.21})}
+ if(action==='brake'){v.body.rotation.x=-.32*act;v.arms.forEach((arm,i)=>{arm.rotation.x=-.65*act;arm.rotation.z=(i?1:-1)*.65*act})}
+ v.feet.forEach((f,i)=>{f.rotation.x=stride*(i?-.53:.53)+(action==='brake'?.3*act:0);f.position.y=.82+bob});
+ v.pivot.rotation.x=action==='stumble'?.64*act:0;v.pivot.rotation.z=action==='stumble'?.35*act:0;v.pivot.position.y=(a.z>4.17?.43:0)-(action==='stumble'?.30*act:0);v.pivot.scale.setScalar(1);
  }
  makeArena(){let floor=new T.Mesh(new T.BoxGeometry(10.5,.18,12.9),mat('#95705b'));floor.position.y=-.12;this.arena.add(floor);for(let i=0;i<19;i++){const l=new T.Mesh(new T.BoxGeometry(10.4,.018,.026),mat('#604637'));l.position.set(0,0,-6+i*.66);this.arena.add(l)};for(const [x,z,w,d] of [[-5.22,0,.17,12.8],[5.22,0,.17,12.8],[0,-6.3,10.5,.17]]){const mesh=new T.Mesh(new T.BoxGeometry(w,4,d),mat('#483130'));mesh.position.set(x,2,z);this.arena.add(mesh)};for(let i=0;i<17;i++){let v=new T.Mesh(new T.CapsuleGeometry(.24,3.0,5,8),mat(i%2?'#81393b':'#9d4848'));v.position.set((i-8)*.52,1.92,-6.11);this.arena.add(v)};for(let side of [-1,1]){let line=new T.Mesh(new T.BoxGeometry(.06,.025,11.9),mat('#d5b45a'));line.position.set(side*4.55,0,0);this.arena.add(line)};}
  makeWeapon(){

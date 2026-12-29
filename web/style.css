@@ -149,3 +149,23 @@ html,body{position:relative;overflow:hidden;overscroll-behavior:none;-webkit-tex
 /* A short, non-blocking comic impact when the mascot's chair lands. */
 #app.mascot-impact #world::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;border:clamp(8px,2.6vw,30px) solid #b53629;box-shadow:inset 0 0 0 5px #f4c455;animation:mascot-impact .48s ease-out both}
 @keyframes mascot-impact{0%{opacity:.95;transform:scale(1.035)}35%{opacity:.68;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+
+/* Situation-aware invitation: a single large clickable panel, separate from aim and thumb controls. */
+#talkHint{position:absolute;pointer-events:auto;touch-action:manipulation;left:48%;bottom:clamp(44px,8vh,78px);transform:translateX(-50%);width:min(35vw,410px);min-width:155px;max-width:calc(100% - 260px);padding:clamp(7px,1.1vh,13px) clamp(9px,1.2vw,18px);border:3px solid #5e4434;border-radius:5px;background:#f5e4b9;color:#392a21;text-align:center;display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:clamp(14px,2.4vh,23px);line-height:1.24;animation:talk-appear .18s ease-out;z-index:1}
+#talkHint strong{background:#923d32;color:#fff4d6;border-radius:3px;font-size:clamp(12px,2vh,17px);padding:5px 3px}
+#talkHint:active{transform:translateX(-50%) scale(.97)}
+#talk:not([hidden]){animation:talk-round .2s ease-out}
+@keyframes talk-appear{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes talk-round{from{transform:scale(.82);opacity:.25}to{transform:scale(1);opacity:1}}
+@media(max-height:390px){#talkHint{left:48%;bottom:clamp(35px,8vh,55px);width:min(35vw,310px);font-size:14px;gap:4px;border-width:2px;padding:6px 8px}#talkHint strong{font-size:12px;padding:4px}}
+@media(prefers-reduced-motion:reduce){#talkHint,#talk:not([hidden]){animation:none}}
+@media(max-width:660px) and (orientation:landscape){
+ #talkHint{left:calc(clamp(100px,17.5vh,165px) + clamp(12px,4vw,44px) + 10px);right:calc(clamp(94px,20vh,170px) + 2 * clamp(58px,12vh,100px) + 2 * clamp(7px,1.2vw,18px) + clamp(12px,4vw,44px) + 8px);width:auto;min-width:0;max-width:none;transform:none;animation:talk-small .18s ease-out}
+ #talkHint:active{transform:scale(.97)}
+}
+@media(max-width:520px) and (orientation:landscape){
+ #talkHint{left:50%;right:auto;width:42%;bottom:clamp(115px,30vh,155px);transform:translateX(-50%);animation:talk-appear .18s ease-out}
+ #talkHint:active{transform:translateX(-50%) scale(.97)}
+}
+@keyframes talk-small{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#talkHint{animation:none}}

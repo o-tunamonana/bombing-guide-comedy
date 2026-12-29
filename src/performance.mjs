@@ -7,10 +7,11 @@ export function audienceExpression(a,s,near){
  const elapsed=s.mode==='intro'?s.introElapsed??0:s.now;
  const blinkCycle=3.7+(a.id%5)*.31,blinkPhase=((elapsed+a.phase*1.7)%blinkCycle+blinkCycle)%blinkCycle;
  const blink=blinkPhase<.15?Math.sin(blinkPhase/.15*Math.PI):0;
- const shocked=(a.state==='flee'&&((a.speed??0)>.18||s.now-(a.standAt??s.now)<.8))||(a.flincAt!=null&&s.now-a.flincAt<.4);
- const laughing=a.genuine&&(a.found||near)&&!shocked;
+ const sincerePose=s.panic&&a.genuine&&(a.reaction==='A'||a.reaction==='C'||a.reaction==='B'&&(a.speed??0)<.2);
+ const shocked=!sincerePose&&((a.state==='flee'&&((a.speed??0)>.18||s.now-(a.standAt??s.now)<.8))||(a.flincAt!=null&&s.now-a.flincAt<.4));
+ const laughing=a.genuine&&(a.found||near||sincerePose)&&!shocked;
  const laugh=laughing?.4+.6*Math.abs(Math.sin(elapsed*7+a.phase)):0;
- return {blink,shocked,laughing,laugh,deadpan:!laughing&&!shocked};
+ return {blink,shocked,laughing,laugh,deadpan:!laughing&&!shocked,gesture:sincerePose?a.reaction:null};
 }
 export function soulPose(a,now){
  let age=Math.max(0,now-a.soulStart),t=age*.83+a.phase,travel=smoothstep(.35,1.8,age),lift=smoothstep(.15,.85,age);

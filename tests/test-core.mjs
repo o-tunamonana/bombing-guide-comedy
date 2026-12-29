@@ -108,8 +108,8 @@ for(const refusal of [1,2,3,0]){
 const panic=fresh();const target=panic.s.audience.find(a=>!a.genuine);
 Object.assign(panic.s.player,{x:target.x,z:target.z+1.25,yaw:0,pitch:-.2,eye:1.81});
 assert.ok(panic.attack());tick(panic,.26);assert.equal(panic.s.panic,true);const living=panic.s.audience.filter(a=>a.state!=='soul');
-assert.ok(living.every(a=>a.state==='flee'));const initial=living.map(a=>[a.x,a.z]);tick(panic,2);
-assert.ok(living.filter((a,i)=>Math.hypot(a.x-initial[i][0],a.z-initial[i][1])>.3).length>=living.length*.8);
+assert.ok(living.filter(a=>!a.genuine).every(a=>a.state==='flee'));const runners=living.filter(a=>!a.genuine),initial=runners.map(a=>[a.x,a.z]);tick(panic,2);
+assert.ok(runners.filter((a,i)=>Math.hypot(a.x-initial[i][0],a.z-initial[i][1])>.3).length>=runners.length*.8);
 assert.ok(panic.s.audience.filter(a=>a.genuine).every(a=>a.state!=='soul'));
 const bounce=fresh();let chair=bounce.s.chairs[0];Object.assign(chair,{state:'fly',x:5.94,z:3.6,y:1,vx:3,vz:0,vy:0,wx:0,wz:0});bounce.step(.02);assert.equal(chair.vx,-3*CHAIR_BOUNCE);
 Object.assign(chair,{x:5,z:3.6,y:.01,vx:0,vz:0,vy:-5});bounce.step(.02);assert.ok(Math.abs(chair.vy-(5+10.8*.02)*CHAIR_BOUNCE)<1e-9);
@@ -135,3 +135,36 @@ for(const answer of ['mascotYes','mascotNo']){
 }
 const evade=fresh();let en=evade.s.npcs.find(n=>n.key==='mascot');Object.assign(evade.s.player,{x:en.x,z:en.z+1,yaw:0});evade.interact();evade.choose('mascotAttack');tick(evade,.31);assert.equal(evade.s.mascot.phase,'windup');tick(evade,.30);assert.ok(evade.dodge());tick(evade,.15);assert.equal(evade.s.mascot.hits,0);assert.ok(evade.drain().some(e=>e.type==='mascotMiss'));
 console.log('PASS new clear confirmations, all-crowd panic, genuine survival, 60% restitution, 20% staff frequency, mascot random dialogue/chase/dodge/three hits and both answers');
+
+// The new crowd stays dispersed even with a stationary player and after the player changes sides.
+for(const seed of [2,13,41]){
+ const g=fresh({seed}),q=g.s,target=q.audience.find(a=>!a.genuine);
+ Object.assign(q.player,{x:target.x,z:target.z+1.25,yaw:0,pitch:-.2,eye:1.81});g.attack();tick(g,.3);
+ for(let phase=0;phase<3;phase++){
+  for(let sample=0;sample<4;sample++){
+   tick(g,2.5);const runners=q.audience.filter(a=>!a.genuine&&a.state!=='soul');
+   const sectors=new Set(runners.map(a=>Math.floor((a.x+6)/3)+':'+Math.floor((a.z+8)/4)));
+   assert.ok(sectors.size>=8,'crowd must occupy multiple distinct room regions');
+   assert.ok(runners.filter(a=>a.z< -5.5).length<runners.length*.6,'crowd must not pile against rear wall');
+   assert.ok(runners.filter(a=>a.speed>.2).length>runners.length*.40,'crowd remains mobile');
+   assert.ok(runners.every(a=>a.x>=-5.88&&a.x<=5.88&&a.z>=-7.83&&a.z<=7.28));
+   for(let i=0;i<runners.length;i++)for(let j=i+1;j<runners.length;j++)assert.ok(Math.hypot(runners[i].x-runners[j].x,runners[i].z-runners[j].z)>=.559,'no audience overlap');
+  }
+  // Choose an unoccupied side, then pressure the opposite wing.
+  const candidates=phase===0?[[-5,-6],[5,-6],[-4.5,-5]]:[[5,5.8],[-5,5.8],[0,6.9]];
+  const [x,z]=candidates.sort((a,b)=>Math.min(...q.audience.filter(a=>a.state!=='soul').map(n=>Math.hypot(n.x-b[0],n.z-b[1])))-Math.min(...q.audience.filter(a=>a.state!=='soul').map(n=>Math.hypot(n.x-a[0],n.z-a[1]))))[0];
+  Object.assign(q.player,{x,z,vx:0,vz:0});
+ }
+}
+const frequency={A:0,B:0,C:0};
+for(let seed=1;seed<=900;seed++){const g=createGame({seed}),truth=g.s.audience.filter(a=>a.genuine);assert.equal(new Set(truth.map(a=>a.reaction)).size,truth.length);frequency[truth[0].reaction]++}
+for(const v of Object.values(frequency))assert.ok(v>260&&v<340,'equal-probability first assignment');
+const hints=fresh();const hq=hints.s;assert.equal(hints.interactionHint(),null);
+const ha=hq.audience.find(a=>a.genuine);Object.assign(hq.player,{x:ha.x,z:ha.z+1,yaw:0,pitch:-.3});
+assert.equal(hints.interactionHint().message,'等等，他好像有话想说。');hq.panic=true;
+for(const [reaction,message] of [['A','他怎么还坐在那里？'],['B','他好像在朝你挥手。'],['C','等等，他在鼓掌？']]){ha.reaction=reaction;assert.equal(hints.interactionHint().message,message)}
+assert.ok(hints.interact());assert.equal(hints.interactionHint(),null);assert.ok(hints.choose('thank'));assert.notEqual(hints.interactionHint()?.id,ha.id);
+Object.assign(hq.player,{x:0,z:7.1,yaw:0});assert.equal(hints.interactionHint(),null);
+const mm=hq.npcs.find(n=>n.key==='mascot');Object.assign(hq.player,{x:mm.x,z:mm.z+1,yaw:0});assert.equal(hints.interactionHint().kind,'mascot');
+assert.ok(hints.attack());assert.equal(hints.interactionHint(),null);
+console.log('PASS multi-seed 30-second crowd dispersion, movement and collision bounds, equal unique sincere reactions, proximity/attack/dialogue hints');

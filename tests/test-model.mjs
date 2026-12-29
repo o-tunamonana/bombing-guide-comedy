@@ -25,3 +25,12 @@ mg.interact();mg.choose('mascotAttack');for(const e of mg.drain())g.event(e);g.u
 mg.s.mascot.phase='windup';mg.s.mascot.at=mg.s.now+.21;g.event({type:'mascotSwing',duration:.42});g.update(mg.s,.025,9.8);assert.ok(g.mascotChair.rotation.x<0);g.event({type:'mascotHurt',hits:1});assert.ok(g.shake>.1);
 mg.s.mascot.phase='question';mg.s.overlay={kind:'奶蛙'};g.update(mg.s,.025,9.8);assert.equal(g.mascotChair.visible,false);assert.equal(g.cam.fov,48);g.startNew();assert.equal(g.mascotChair.visible,false);
 console.log('PASS mascot rigged chair prop, swing, impact and dialogue camera/reset');
+
+// Sincere reactions have visibly distinct poses; the stage and stumble use the same model.
+const cg=createGame({seed:14});cg.introDone();cg.s.panic=true;g.startNew();const ca=cg.s.audience.find(a=>a.genuine),cv=g.aud[ca.id];cg.s.now=3;
+Object.assign(ca,{reaction:'A',state:'sit',speed:0});g.update(cg.s,.025,9.8);assert.equal(cv.legs.visible,true);assert.equal(cv.standing.visible,false);
+Object.assign(ca,{reaction:'B',state:'flee',standAt:1,speed:0});Object.assign(cg.s.player,{x:ca.x,z:ca.z+1,yaw:0});g.update(cg.s,.025,9.8);assert.equal(cv.standing.visible,true);assert.ok(cv.arms[1].rotation.z>1.5);
+ca.reaction='C';g.update(cg.s,.025,9.8);assert.ok(cv.arms.every(a=>a.rotation.x<-1));
+const cr=cg.s.audience.find(a=>!a.genuine),rv=g.aud[cr.id];Object.assign(cr,{state:'flee',standAt:1,speed:0,x:0,z:5.5,action:'stumble',actionAt:2.75,actionUntil:3.25});g.update(cg.s,.025,9.8);assert.ok(rv.pivot.rotation.x>.5);assert.ok(rv.pivot.position.y>0&&rv.pivot.position.y<.43);
+cg.s.now=4;g.update(cg.s,.025,9.8);assert.equal(rv.pivot.rotation.x,0);assert.ok(Math.abs(rv.pivot.position.y-.43)<.001);
+console.log('PASS seated sincere, friendly wave, applause, comic stumble and stage footing');

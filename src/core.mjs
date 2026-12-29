@@ -1,3 +1,4 @@
+import {beginPanic,updateEscape,disperseReactions} from './crowd.mjs';
 export const DURATION=150;
 export const CHAIR_BOUNCE=.60, STAFF_FIRST=26/1.2, STAFF_INTERVAL=32/1.2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,s)=>a+(b-a)*s;
@@ -13,12 +14,14 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  const candidates=Array.from({length:35},(_,i)=>i);for(let i=candidates.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}s.genuineCount=2+(rand()>.5?1:0);
  const truth=new Set(candidates.slice(0,s.genuineCount));
  for(let r=0;r<5;r++)for(let c=0;c<7;c++){let i=r*7+c,x=(c-3)*1.12,z=1.86-r*1.48;s.audience.push({id:i,r,c,x,z,homeX:x,homeZ:z,genuine:truth.has(i),found:false,state:'sit',yaw:0,hitAt:0,fleeUntil:0,phase:rand()*Math.PI*2});s.chairs.push({id:i,x,z,homeX:x,homeZ:z,state:'still',vx:0,vz:0,age:0,dir:1,y:0,vy:0,rx:0,rz:0,wx:0,wz:0,bounces:0})}
+ disperseReactions(s.audience,rand);
  s.total=s.audience.filter(a=>!a.genuine).length;s.maxScore=s.total+25;
  function setOpen(kind,lines,choices,extra={}){if(s.overlay)return;s.attack=null;s.dodgeUntil=-1;s.dodgeVector=null;s.player.vx=0;s.player.vz=0;s.overlay={kind,lines,choices,...extra};emit('dialog',{kind})}
  function introDone(){if(s.mode==='intro'){s.mode='play';s.openAt=s.now;emit('start')}}
  function aim(dx,dy){if(s.paused||s.overlay)return;const p=s.player;p.yaw=angle(p.yaw+dx);p.pitch=clamp(p.pitch+dy,-.78,.65)}
  function targetInfo(a,p=s.player){let dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz),yawErr=Math.abs(angle(yawTo(p,a)-p.yaw)),h=a.state==='sit'?1.38:1.66,pe=Math.atan2(h-p.eye,d);return {d,yawErr,pitchErr:Math.abs(pe-p.pitch)}}
  function nearby(){if(s.mode!=='play'||mascotActive())return null;const p=s.player;let a=s.audience.filter(a=>a.state!=='soul'&&a.genuine&&!a.found).map(a=>({a,...targetInfo(a)})).filter(o=>o.d<2.1&&o.yawErr<1.05).sort((a,b)=>a.d-b.d)[0];if(a)return {kind:'genuine',id:a.a.id};let n=s.npcs.filter(n=>dist(p,n)<1.95&&Math.abs(angle(yawTo(p,n)-p.yaw))<1.15).sort((a,b)=>dist(p,a)-dist(p,b))[0];if(n&&!(n.key==='peer'&&s.peerDone)&&!(n.key==='mascot'&&mascotActive()))return{kind:n.key};if(s.found===s.genuineCount)return{kind:'ending'};return null}
+ function interactionHint(){if(s.paused||s.overlay||s.attack||s.now<s.dodgeUntil)return null;const n=nearby();if(!n)return null;const message=n.kind==='genuine'?(!s.panic?'等等，他好像有话想说。':({'A':s.audience[n.id].state==='sit'?'他怎么还坐在那里？':'他好像一点也不慌。','B':'他好像在朝你挥手。','C':'等等，他在鼓掌？'}[s.audience[n.id].reaction]||'等等，他好像有话想说。')):({peer:'不是说好了一定会炸吗？',staff:'场务有意见。',mascot:'奶蛙想和你聊聊。',ending:'有人想和你一起离开。'}[n.kind]);return {...n,message,label:n.kind==='ending'?'离开':'和他聊聊'}}
  function interact(){if(s.paused||s.overlay||s.mode!=='play')return false;let n=nearby();if(!n)return false;if(n.kind==='genuine'){const a=s.audience[n.id];setOpen('真心笑的观众',[['其实我刚才笑了。','那个 Callback 我听懂了。你继续讲啊。'],['我笑了，声音比较小。','别因为他们没笑就改稿啊。'],['你刚才那个 Punchline 我喜欢。','下次还讲吧。']][a.id%3],[{id:'thank',label:'谢谢你！'}],{id:a.id});return true}
  if(n.kind==='ending'){const a=s.audience.filter(a=>a.found).sort((a,b)=>dist(s.player,a)-dist(s.player,b))[0];setOpen('真心笑的观众',['还有人真的喜欢你的段子。','要跟我们一起离开这里吗？'],[{id:'happy',label:'走吧！'},{id:'stay',label:'再待一会儿'}],a?{id:a.id}:{});return true}
  if(n.kind==='mascot'){if(s.mascot.phase==='chase'||s.mascot.phase==='windup'||s.mascot.phase==='lastHit')return false;setOpen('奶蛙',rand()<.5?['……','（继续吃东西）']:['（萌萌地看着你）'],[{id:'mascotAttack',label:'打他'},{id:'close',label:'好吧'}]);return true}
@@ -32,7 +35,7 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  else if(id==='happy')finishEnding('happy');else if(id==='peer'||id==='staff')enterArena(id);else if(id==='return')leaveArena();return true}
  function clearPrompt(round=1){const lines=['你已经胜利了，你要结束游戏吗？','你确定吗？说不定有人真的爱你。','你确定吗？也许真的有人很为你感到骄傲，不回去看看他们吗？'];setOpen('演出结束？',[lines[round-1]],[{id:'clearYes',label:'要'},{id:'clearNo',label:'不要'}],{clearRound:round})}
  function maybeClear(){if(!s.clearAsked&&!mascotActive()&&s.audience.every(a=>a.genuine||a.state==='soul')){s.clearAsked=true;clearPrompt()}}
- function panicCrowd(){if(s.panic)return;s.panic=true;for(const a of s.audience){if(a.state==='soul')continue;if(a.state==='sit'){a.state='flee';a.standAt=s.now;a.speed=0}a.fleeUntil=a.genuine?s.now+2.8:Infinity}}
+ function panicCrowd(){beginPanic(s,rand)}
  const mascotActive=()=>['chase','windup','lastHit'].includes(s.mascot.phase);
  function startMascot(){if(mascotActive())return false;s.mascot={phase:'chase',hits:0,at:s.now+.30};emit('mascotChase');return true}
  function mascotTarget(){const n=s.npcs.find(n=>n.key==='mascot'),p=s.player,d=dist(n,p),yaw=Math.abs(angle(yawTo(p,n)-p.yaw)),pitch=Math.abs(Math.atan2(1.0-p.eye,d)-p.pitch);return d<(s.weapon==='mic'?1.95:3.05)&&yaw<(s.weapon==='mic'?.47:1.16)&&pitch<.8?n:null}
@@ -89,8 +92,7 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  // One neighbouring chair can be sent tumbling by a fast airborne chair.
  if(c.state==='fly'&&c.y<.6&&Math.hypot(c.vx,c.vz)>2.1){let other=s.chairs.find(o=>o!==c&&o.state==='still'&&dist(o,c)<.58);if(other){knockChair(other,{x:c.x-c.vx*.12,z:c.z-c.vz*.12},CHAIR_BOUNCE);c.vx*=-CHAIR_BOUNCE;c.vz*=-CHAIR_BOUNCE}}
  if(c.age>5){c.state='rest';c.y=0;c.rx=Math.PI/2;c.rz=0}}
- for(const a of s.audience){if(a.state==='soul')continue;if(a.state==='sit'){a.yaw=angle(yawTo(a,p));a.speed=0;continue;}let d=dist(a,p),ox=a.x,oz=a.z;if(a.fleeUntil>s.now||d<1.5){let dx=a.x-p.x,dz=a.z-p.z,dd=Math.hypot(dx,dz)||1;let heading=Math.atan2(dx,dz),speed=s.panic&&!a.genuine?2.45:2.15;for(let turn of [0,.6,-.6,1.2,-1.2,1.9,-1.9,2.5,-2.5,Math.PI]){let nx=clamp(a.x+Math.sin(heading+turn)*dt*speed,-5.9,5.9),nz=clamp(a.z+Math.cos(heading+turn)*dt*speed,-7.9,3.7);if(!s.audience.some(b=>b!==a&&b.state!=='soul'&&collide(nx,nz,b,.56))&&!s.chairs.some(c=>c.id!==a.id&&c.state==='still'&&collide(nx,nz,c,.50))&&!s.npcs.some(n=>collide(nx,nz,n,.62))&&!collide(nx,nz,p,.53)){a.x=nx;a.z=nz;break}}}
- a.speed=Math.hypot(a.x-ox,a.z-oz)/Math.max(dt,.001);a.yaw=a.speed>.1?yawTo({x:ox,z:oz},a):yawTo(a,p)}
+ for(const a of s.audience)updateEscape(a,s,dt,rand,knockChair);
  for(let i=0;i<s.npcs.length;i++){let a=s.npcs[i];if(a.key==='mascot'&&mascotActive()){updateMascot(a,dt);continue}let ox=a.x,oz=a.z,nx=(i-1)*4.05+.75*Math.sin(s.now*.8+i),nz=-7.0+.55*Math.cos(s.now*.65+i);if(!collide(nx,nz,p,.75)){a.x=lerp(a.x,nx,1-Math.exp(-dt*.9));a.z=lerp(a.z,nz,1-Math.exp(-dt*.9))}a.speed=Math.hypot(a.x-ox,a.z-oz)/Math.max(dt,.001);a.yaw=a.speed>.15?yawTo({x:ox,z:oz},a):yawTo(a,p)}
  }
  function end(reason){if(reason!=='happy')finishEnding(reason)}
@@ -102,5 +104,5 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  else updateArena(dt);
  }
  function togglePause(){if(s.mode==='play'||s.mode==='peer'||s.mode==='staff'){s.paused=!s.paused;return s.paused}return false}
- return {s,step,introDone,aim,attack,swapWeapon,dodge,interact,choose,release,cancelCharge,paperPreview,timing,nearby,eligible,togglePause,end,drain:()=>s.events.splice(0),resetVelocity(){s.player.vx=0;s.player.vz=0}}
+ return {s,step,introDone,aim,attack,swapWeapon,dodge,interact,choose,release,cancelCharge,paperPreview,timing,nearby,interactionHint,eligible,togglePause,end,drain:()=>s.events.splice(0),resetVelocity(){s.player.vx=0;s.player.vz=0}}
 }
