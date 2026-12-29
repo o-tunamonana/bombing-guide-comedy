@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createActor} from './actor-runtime.mjs';
 import {audienceExpression,soulPose,happyTimeline,happyCameraPose,happyHeartPose,introPhase,introCrow,introBigGuy,dialogueSubject,smoothstep,mix,weaponPose} from './performance.mjs';
+import {DialogueCamera} from './dialogue-camera.mjs';
 import {assetURL} from './asset-url.mjs';
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.88});
 const smooth=(a,b,t)=>a+(b-a)*t;
@@ -116,8 +117,8 @@ export class Graphic {
   if(e.type==='chair'||e.type==='chairLand')this.burst(e,e.type==='chair'?8:5);
   if(e.type==='windup'&&this.actors.staff)this.actors.staff.play(e.weapon==='sign'?'Swing':'Catch',{once:true,restart:true,duration:e.duration});if(e.type==='paperHit')this.reactionPeer=0;if(e.type==='counter')this.reactionStaff=0;if(e.type==='paperHit')this.actors.peer?.play('HitReact',{once:true,restart:true,returnTo:'Run'});if(e.type==='counter')this.actors.staff?.play('HitReact',{once:true,restart:true});
  }
- startNew(){this.glowing.clear();for(const root of [...this.activeGlow])this.glow(root,0);this.introTime=0;this.happyTime=0;this.mode='';this.swingAge=9;this.dodgeAge=9;this.kick=0;this.shake=0;this.walkPhase=0;this.fov=74;this.reactionPeer=9;this.reactionStaff=9;for(const paper of this.paperPool||[])paper.visible=false;this.cam.fov=74;this.cam.updateProjectionMatrix();if(this.happyGroup){this.room.remove(this.happyGroup);this.happyGroup=null}if(this.npcs.mascot)this.npcs.mascot.root.visible=true;if(this.mascotChair)this.mascotChair.visible=false;for(let g of this.souls)if(g)g.visible=false;for(let d of this.dust||[]){d.life=0;d.m.visible=false}}
- update(s,dt,introElapsed,preview=null,cinematicTime=null){if(!this.ready)return;s.introElapsed=introElapsed;const p=s.player;let arena=s.mode==='peer'||s.mode==='staff';this.room.visible=!arena;this.arena.visible=arena;this.viewWeapon.visible=!s.overlay&&(s.mode==='play'||s.mode==='staff');this.micModel.visible=s.weapon==='mic';this.standModel.visible=s.weapon==='stand';this.swingAge+=dt;this.dodgeAge+=dt;this.reactionPeer+=dt;this.reactionStaff+=dt;this.kick*=Math.exp(-dt*13);this.shake*=Math.exp(-dt*18);
+ startNew(){this.dialogueCamera?.reset();this.glowing.clear();for(const root of [...this.activeGlow])this.glow(root,0);this.introTime=0;this.happyTime=0;this.mode='';this.swingAge=9;this.dodgeAge=9;this.kick=0;this.shake=0;this.walkPhase=0;this.fov=74;this.reactionPeer=9;this.reactionStaff=9;for(const paper of this.paperPool||[])paper.visible=false;this.cam.fov=74;this.cam.updateProjectionMatrix();if(this.happyGroup){this.room.remove(this.happyGroup);this.happyGroup=null}if(this.npcs.mascot)this.npcs.mascot.root.visible=true;if(this.mascotChair)this.mascotChair.visible=false;for(let g of this.souls)if(g)g.visible=false;for(let d of this.dust||[]){d.life=0;d.m.visible=false}}
+ update(s,dt,introElapsed,preview=null,cinematicTime=null){if(!this.ready)return;this.dialogueCamera?.restore();s.introElapsed=introElapsed;const p=s.player;let arena=s.mode==='peer'||s.mode==='staff';this.room.visible=!arena;this.arena.visible=arena;this.viewWeapon.visible=!s.overlay&&(s.mode==='play'||s.mode==='staff');this.micModel.visible=s.weapon==='mic';this.standModel.visible=s.weapon==='stand';this.swingAge+=dt;this.dodgeAge+=dt;this.reactionPeer+=dt;this.reactionStaff+=dt;this.kick*=Math.exp(-dt*13);this.shake*=Math.exp(-dt*18);
  const w=weaponPose(s.weapon,this.swingAge);let speed=Math.hypot(p.vx,p.vz);this.walkPhase+=speed*dt*3.6;
  this.viewWeapon.position.set(w.x+Math.sin(this.walkPhase)*Math.min(.023,speed*.007),w.y+Math.sin(this.walkPhase*2)*Math.min(.018,speed*.005),w.z);this.viewWeapon.rotation.set(w.rx,w.ry,w.rz);
  this.sweepTrail.visible=this.viewWeapon.visible&&w.trail>.01;this.sweepTrail.material.opacity=w.trail*.68;
@@ -138,11 +139,13 @@ export class Graphic {
  if(!actor.isOneShot)actor.play(n.speed>.19?'Walk':'Idle',{rate:chasing?1.65:1});actor.update(dt)}
  } else if(s.arena){for(let k of ['peer','staff'])this.actors[k].root.visible=k===s.mode;let a=this.actors[s.mode],e=s.arena.enemy;let react=s.mode==='peer'?this.reactionPeer:this.reactionStaff,flop=react<.6?Math.sin(react/.6*Math.PI):0;a.root.position.set(e.x,.14*flop,e.z);a.root.scale.set(1+.12*flop,1-.13*flop,1+.1*flop);a.root.rotation.z=.13*flop;a.root.rotation.y+=Math.atan2(Math.sin(e.yaw+Math.PI-a.root.rotation.y),Math.cos(e.yaw+Math.PI-a.root.rotation.y))*(1-Math.exp(-dt*12));if(s.mode==='peer'&&!a.isOneShot)a.play(e.speed>.15?'Run':'Idle');a.update(dt);this.sign.visible=s.mode==='staff'&&s.arena.weapon==='sign';this.curtain.visible=s.mode==='staff'&&s.arena.weapon==='curtain';while(this.paperPool.length<s.projectiles.length){const model=this.paper.clone(true);this.arena.add(model);this.paperPool.push(model)}for(let i=0;i<this.paperPool.length;i++){const model=this.paperPool[i],b=s.projectiles[i];model.visible=!!b;if(b){model.position.set(b.x,b.y,b.z);model.rotation.set(b.age*12,b.age*8,0)}}}
  this.cinematicCamera(s,introElapsed);
- this.lighting(s,introElapsed,dt);if(s.mode==='happy')this.happy(s,dt,cinematicTime);this.cam.updateMatrixWorld(true);this.crowScreen=this.crow.visible?this.crow.getWorldPosition(new T.Vector3()).project(this.cam):null;this.renderer.render(this.scene,this.cam);
+ this.lighting(s,introElapsed,dt);if(s.mode==='happy')this.happy(s,dt,cinematicTime);this.cam.updateMatrixWorld(true);this.crowScreen=this.crow.visible?this.crow.getWorldPosition(new T.Vector3()).project(this.cam):null;if(this.dialogueCamera?.currentRoot)this.dialogueCamera.render();else this.renderer.render(this.scene,this.cam);
  }
  // Keep dialogue camera independent of the player and frame the speaker away from the panel.
  cinematicCamera(s,t){
  const phase=s.mode==='intro'?introPhase(t):null,subject=dialogueSubject(s);
+ if(subject){(this.dialogueCamera??=new DialogueCamera(this)).apply(s,subject,this.dialogueRegion);return}
+ this.dialogueCamera?.reset();
  if(!subject&&phase!=='closeup'&&phase!=='peer')return;
  let audience=subject?.key==='audience'||phase==='closeup',key=subject?.key||'peer',p,actor,v;
  if(audience){v=this.aud[subject?.id??introBigGuy(s)];if(!v)return;

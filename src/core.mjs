@@ -9,7 +9,7 @@ const yawTo=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z);
 const collide=(x,z,p,r)=>Math.hypot(x-p.x,z-p.z)<r;
 export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  let randomState=seed>>>0;const rand=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
- const s={mode:'intro',clock:DURATION,elapsed:0,now:0,weapon,difficulty,hp:100,score:0,forced:0,found:0,staffWins:0,peerDone:false,player:{x:0,z:7.1,yaw:0,pitch:-.13,vx:0,vz:0,eye:2.24},audience:[],chairs:[],npcs:[{key:'peer',x:-4.05,z:-7.05,yaw:0},{key:'staff',x:0,z:-7.35,yaw:0},{key:'mascot',x:4.05,z:-6.85,yaw:0}],events:[],overlay:null,attack:null,cooldown:0,dodgeUntil:-1,dodgeReadyAt:0,dodgeVector:null,hitstop:0,projectiles:[],arena:null,returnPlayer:null,staffNext:STAFF_FIRST,panic:false,clearAsked:false,mascot:{phase:"idle",hits:0,at:0},paused:false,ending:null,openAt:0};
+ const s={mode:'intro',clock:DURATION,elapsed:0,now:0,weapon,difficulty,hp:100,score:0,forced:0,found:0,staffWins:0,peerHitsTotal:0,peerDone:false,player:{x:0,z:7.1,yaw:0,pitch:-.13,vx:0,vz:0,eye:2.24},audience:[],chairs:[],npcs:[{key:'peer',x:-4.05,z:-7.05,yaw:0},{key:'staff',x:0,z:-7.35,yaw:0},{key:'mascot',x:4.05,z:-6.85,yaw:0}],events:[],overlay:null,attack:null,cooldown:0,dodgeUntil:-1,dodgeReadyAt:0,dodgeVector:null,hitstop:0,projectiles:[],arena:null,returnPlayer:null,staffNext:STAFF_FIRST,panic:false,clearAsked:false,mascot:{phase:"idle",hits:0,at:0},paused:false,ending:null,openAt:0};
  const emit=(type,data={})=>s.events.push({type,...data});
  const candidates=Array.from({length:35},(_,i)=>i);for(let i=candidates.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}s.genuineCount=2+(rand()>.5?1:0);
  const truth=new Set(candidates.slice(0,s.genuineCount));
@@ -79,7 +79,7 @@ export function createGame({seed=Date.now(),weapon='mic',difficulty='easy'}={}){
  let ox=e.x,oz=e.z;if(s.now>a.stunUntil){let dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz)||1,side=Math.sin(s.now*2.2)*1.35,ex=dx/d*2.15+dz/d*side,ez=dz/d*2.15-dx/d*side;
  if(Math.abs(e.x)>3.7&&Math.sign(ex)===Math.sign(e.x))ex=-Math.sign(e.x)*.8;if(Math.abs(e.z)>4.75&&Math.sign(ez)===Math.sign(e.z))ez=-Math.sign(e.z)*1.05;let nx=clamp(e.x+ex*dt,-4.1,4.1),nz=clamp(e.z+ez*dt,-5.1,5.1);if(dist({x:nx,z:nz},p)>.83){e.x=nx;e.z=nz}e.yaw=Math.atan2(ox-e.x,oz-e.z)}
  e.speed=Math.hypot(e.x-ox,e.z-oz)/Math.max(dt,.001);
- const remaining=[];for(const b of s.projectiles){const dx=e.x-b.x,dz=e.z-b.z,dy=1.35-b.y,d=Math.hypot(dx,dy,dz),travel=24*dt;b.age+=dt;if(d<=travel+.32){a.hits++;a.stunUntil=s.now+.20;emit('paperHit',{hits:a.hits,x:e.x,z:e.z,y:1.35});if(a.hits>=3&&!s.peerDone){s.peerDone=true;s.score+=10}if(a.hits===PEER_PLEA_HITS&&!a.pleaShown){peerPlea();return}}else{b.x+=dx/d*travel;b.y+=dy/d*travel;b.z+=dz/d*travel;remaining.push(b)}}
+ const remaining=[];for(const b of s.projectiles){const dx=e.x-b.x,dz=e.z-b.z,dy=1.35-b.y,d=Math.hypot(dx,dy,dz),travel=24*dt;b.age+=dt;if(d<=travel+.32){a.hits++;s.peerHitsTotal++;a.stunUntil=s.now+.20;emit('paperHit',{hits:a.hits,x:e.x,z:e.z,y:1.35});if(a.hits>=3&&!s.peerDone){s.peerDone=true;s.score+=10}if(a.hits===PEER_PLEA_HITS&&!a.pleaShown){peerPlea();return}}else{b.x+=dx/d*travel;b.y+=dy/d*travel;b.z+=dz/d*travel;remaining.push(b)}}
  s.projectiles=remaining;
  }else{e.yaw=yawTo(e,p);if(a.phase==='windup'&&s.now-a.phaseAt>=a.duration*a.roundTrips*2)failTiming();else if(a.phase==='recover'&&s.now-a.phaseAt>.65)startTiming()}
  }

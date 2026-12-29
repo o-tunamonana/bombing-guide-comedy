@@ -176,3 +176,13 @@ html,body{position:relative;overflow:hidden;overscroll-behavior:none;-webkit-tex
 #dialog.peer-plea #choices button,#dialog.peer-timeout #choices button{min-height:42px;font-size:clamp(15px,2.7vh,20px)}
 @media(max-height:490px){#exitPeer{top:calc(var(--edge) + 98px);font-size:12px;padding:5px 8px}}
 @media(orientation:portrait){#app:not(.portrait-mode) .home{grid-template-columns:1fr;grid-template-rows:1fr;overflow:auto}#app:not(.portrait-mode) .menu{border-right:0;min-width:0}#app:not(.portrait-mode) .home-image{display:none}#app:not(.portrait-mode) #timing{width:min(68vw,410px);bottom:23%}#app:not(.portrait-mode) #dialog.has-speaker .speech{width:min(90%,470px);margin:auto}#app:not(.portrait-mode) #talkHint{bottom:clamp(170px,24vh,240px);width:70%;max-width:90%;left:50%;min-width:0}#app:not(.portrait-mode) .action-cluster{gap:5px;right:9px}#app:not(.portrait-mode) .round{width:clamp(42px,11vw,80px)}#app:not(.portrait-mode) .round.attack{width:clamp(62px,18vw,110px)}#app:not(.portrait-mode) #stick{width:clamp(70px,22vw,140px);left:9px}}
+
+/* Dialogue always reserves an unobstructed viewport beside or above the speech. */
+#dialog.has-speaker .speech{margin-left:auto;margin-right:clamp(5px,2vw,22px);max-width:46%;max-height:calc(100% - 6px)}
+#dialog.has-speaker.genuine-dialog{align-items:center;padding-bottom:var(--edge)}
+#app.dialog-portrait #dialog.has-speaker{align-items:flex-end;justify-content:center;padding:var(--edge)}
+#app.dialog-portrait #dialog.has-speaker .speech{width:min(92%,470px);max-width:92%;max-height:44%;margin:0;align-self:flex-end}
+#app.dialog-portrait #dialog.has-speaker .bubble:after{left:18%;top:-7px;bottom:auto;transform:rotate(-135deg)}
+#dialog .speaker{overflow-wrap:anywhere}
+.result-row span{min-width:0;overflow-wrap:anywhere}
+.result-row strong{flex-shrink:0;white-space:nowrap}

@@ -8,7 +8,7 @@ s.s.mode='peer';s.s.arena={enemy:{x:0,z:-1.4,yaw:0,speed:1},chargeAt:s.s.now,wea
 s.s.mode='happy';s.s.audience[8].found=true;g.update(s.s,.025,6);assert.ok(g.happyGroup);assert.equal(g.happyActors[1].root.getObjectByName('StandingLegs').visible,true);assert.equal(seat.pivot.visible,false);
 g.update(s.s,.025,6,null,9);assert.ok(g.happyGroup.position.y>4);assert.ok(g.hearts.every(h=>h.visible));assert.ok(g.cam.position.y>6);g.startNew();assert.equal(g.happyGroup,null);console.log('PASS standing pose, lasting toppled chair, aiming preview and happy ending scene graph');
 g.startNew();const x=createGame({seed:10});g.update(x.s,.025,1);assert.equal(g.beam.visible,false);x.introDone();const a=x.s.audience.find(a=>a.genuine);x.s.overlay={kind:'真心笑的观众',id:a.id};g.update(x.s,.025,6);assert.equal(g.beam.visible,true);assert.ok(g.spot.intensity>0);x.s.overlay=null;g.update(x.s,.025,6);assert.equal(g.beam.visible,false);const victim=x.s.audience.find(a=>!a.genuine);g.event({type:'hit',id:victim.id,x:victim.x,z:victim.z});g.update(x.s,.025,6);assert.ok(g.activeGlow.has(g.viewWeapon));assert.ok(g.activeGlow.has(g.aud[victim.id].pivot));for(let i=0;i<21;i++)g.update(x.s,.025,6);assert.equal(g.activeGlow.size,0);console.log('PASS genuine spotlight and isolated material glow restored after half second');
-const {introBigGuy}=await import('../src/performance.mjs');let z=createGame({seed:42});g.startNew();g.cam.aspect=2.05;g.update(z.s,.025,2.8);assert.equal(g.crow.visible,true);assert.ok(g.crowScreen&&Number.isFinite(g.crowScreen.x));g.update(z.s,.025,5.2);assert.equal(g.crow.visible,false);assert.equal(g.cam.fov,43);const big=g.aud[introBigGuy(z.s)];let head=big.head.getWorldPosition(new T.Vector3()).project(g.cam);assert.ok(Math.abs(head.x)<.05&&Math.abs(head.y)<.1);assert.equal(big.smile.visible,false);g.update(z.s,.025,8.7);assert.ok(g.roof.some(r=>r.o.position.y>r.y));z.introDone();const truth=z.s.audience.find(a=>a.genuine);z.s.overlay={kind:'真心笑的观众',id:truth.id};g.update(z.s,.025,9.8);assert.equal(g.viewWeapon.visible,false);assert.equal(g.beam.visible,true);let face=g.aud[truth.id].head.getWorldPosition(new T.Vector3()).project(g.cam);assert.ok(face.x<-.2&&face.x>-.8&&Math.abs(face.y)<.8);for(let kind of ['同行','场务','奶蛙']){z.s.overlay={kind};g.update(z.s,.025,9.8);assert.equal(g.viewWeapon.visible,false);assert.equal(g.beam.visible,false);assert.equal(g.cam.fov,48)}z.s.overlay=null;g.update(z.s,.025,9.8);assert.equal(g.viewWeapon.visible,true);assert.equal(g.cam.fov,74);assert.equal(g.beam.visible,false);assert.ok(Math.abs(g.cam.position.z-z.s.player.z)<.001);console.log('PASS crow, big guy face framing, roof motion and all four dialogue cameras restore player');
+const {introBigGuy}=await import('../src/performance.mjs');let z=createGame({seed:42});g.startNew();g.cam.aspect=2.05;g.update(z.s,.025,2.8);assert.equal(g.crow.visible,true);assert.ok(g.crowScreen&&Number.isFinite(g.crowScreen.x));g.update(z.s,.025,5.2);assert.equal(g.crow.visible,false);assert.equal(g.cam.fov,43);const big=g.aud[introBigGuy(z.s)];let head=big.head.getWorldPosition(new T.Vector3()).project(g.cam);assert.ok(Math.abs(head.x)<.05&&Math.abs(head.y)<.1);assert.equal(big.smile.visible,false);g.update(z.s,.025,8.7);assert.ok(g.roof.some(r=>r.o.position.y>r.y));z.introDone();const truth=z.s.audience.find(a=>a.genuine);z.s.overlay={kind:'真心笑的观众',id:truth.id};g.update(z.s,.025,9.8);assert.equal(g.viewWeapon.visible,false);assert.equal(g.beam.visible,true);let face=g.aud[truth.id].head.getWorldPosition(new T.Vector3()).project(g.cam);assert.ok(face.x<-.06&&face.x>-.94&&Math.abs(face.y)<.92);for(let kind of ['同行','场务','奶蛙']){z.s.overlay={kind};g.update(z.s,.025,9.8);assert.equal(g.viewWeapon.visible,false);assert.equal(g.beam.visible,false);assert.equal(g.cam.fov,48)}z.s.overlay=null;g.update(z.s,.025,9.8);assert.equal(g.viewWeapon.visible,true);assert.equal(g.cam.fov,74);assert.equal(g.beam.visible,false);assert.ok(Math.abs(g.cam.position.z-z.s.player.z)<.001);console.log('PASS crow, big guy face framing, roof motion and all four dialogue cameras restore player');
 assert.equal(g.micModel.visible,true);assert.equal(g.standModel.visible,false);
 assert.equal(z.swapWeapon(),true);for(const e of z.drain())g.event(e);g.update(z.s,.025,9.8);assert.equal(g.micModel.visible,false);assert.equal(g.standModel.visible,true);assert.ok(g.standModel.children.length>g.micModel.children.length);
 g.event({type:'swing',weapon:'stand'});g.update(z.s,.24,9.8);assert.ok(g.sweepTrail.visible);assert.ok(g.viewWeapon.position.x<0);assert.ok(g.viewWeapon.rotation.z>1.4);
@@ -34,3 +34,37 @@ ca.reaction='C';g.update(cg.s,.025,9.8);assert.ok(cv.arms.every(a=>a.rotation.x<
 const cr=cg.s.audience.find(a=>!a.genuine),rv=g.aud[cr.id];Object.assign(cr,{state:'flee',standAt:1,speed:0,x:0,z:5.5,action:'stumble',actionAt:2.75,actionUntil:3.25});g.update(cg.s,.025,9.8);assert.ok(rv.pivot.rotation.x>.5);assert.ok(rv.pivot.position.y>0&&rv.pivot.position.y<.43);
 cg.s.now=4;g.update(cg.s,.025,9.8);assert.equal(rv.pivot.rotation.x,0);assert.ok(Math.abs(rv.pivot.position.y-.43)<.001);
 console.log('PASS seated sincere, friendly wave, applause, comic stumble and stage footing');
+
+const talk=createGame({seed:22});talk.introDone();g.startNew();const q=talk.s;
+const freshRegion={left:-.94,right:-.08,bottom:-.92,top:.92};
+const topRegion={left:-.9,right:.9,bottom:.14,top:.94};
+const projectBounds=(box,root,region)=>{root.updateWorldMatrix(true,true);g.cam.updateMatrixWorld(true);for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(root.matrixWorld).project(g.cam);assert.ok(p.x>=region.left-.001&&p.x<=region.right+.001&&p.y>=region.bottom-.001&&p.y<=region.top+.001,JSON.stringify({p,region}))}};
+for(const [aspect,region] of [[2.05,freshRegion],[.56,topRegion]]){
+ g.cam.aspect=aspect;g.dialogueRegion=region;
+ for(const kind of ['奶蛙','同行','场务','真心笑的观众']){
+  q.mode='play';let person=kind==='真心笑的观众'?q.audience.find(a=>a.genuine):q.npcs.find(n=>n.key===({'奶蛙':'mascot','同行':'peer','场务':'staff'})[kind]);Object.assign(person,{x:1.12,z:-1.10});
+  // A chair and a wall-sized obstacle in the usual camera path.
+  Object.assign(q.chairs[0],{x:1.12,z:-.45,state:'still',y:0,rx:0,rz:0});
+  q.overlay={kind,...(kind==='真心笑的观众'?{id:person.id}:{})};g.update(q,0,9.8);const dc=g.dialogueCamera;
+  assert.ok(dc.currentRoot&&dc.currentRoot.visible);projectBounds(dc.cache.box,dc.currentRoot,region);
+  assert.equal(q.chairs[0].state,'still');assert.equal(q.chairs[0].x,1.12);
+  q.overlay=null;g.update(q,0,9.8);assert.equal(g.chairs[0].pivot.visible,true);assert.equal(dc.currentRoot,null);
+ }
+}
+g.dialogueRegion=freshRegion;g.cam.aspect=2.05;
+for(const mode of ['peer','staff']){q.mode=mode;q.arena={enemy:{x:4.1,z:4.9,yaw:0,speed:0},weapon:'sign'};q.overlay={kind:mode==='peer'?'同行':'场务',peerPlea:mode==='peer'};g.update(q,0,9.8);const dc=g.dialogueCamera;assert.equal(dc.currentRoot,g.actors[mode].root);projectBounds(dc.cache.box,dc.currentRoot,freshRegion)}
+// Simulate a crowded scene with an unavoidable foreground layer; verify safety
+// pass draws only speaker geometry and restores all renderer/layer state.
+const dc=g.dialogueCamera,root=dc.currentRoot,oldMask=g.cam.layers.mask;let draws=[],clears=0;
+g.renderer={autoClear:true,render(scene,cam){draws.push({mask:cam.layers.mask,bg:scene.background})},clearDepth(){clears++}};
+dc.render();assert.equal(draws.length,2);assert.equal(draws[1].mask,1<<7);assert.equal(draws[1].bg,null);assert.equal(clears,1);assert.equal(g.cam.layers.mask,oldMask);assert.equal(g.renderer.autoClear,true);
+root.traverse(n=>{if(n.isMesh)assert.equal(n.layers.mask&1<<7,0)});
+q.overlay=null;q.mode='play';g.update(q,0,9.8);assert.equal(dc.currentRoot,null);assert.equal(g.chairs[0].pivot.visible,true);
+console.log('PASS all four speaker types in landscape and portrait, arena edge dialogues, stable physics and obstruction safety pass');
+
+// An unavoidable wraparound prop must be temporarily hidden, not moved.
+q.mode='play';const mn2=q.npcs.find(n=>n.key==='mascot');Object.assign(mn2,{x:0,z:0});g.dialogueRegion=freshRegion;g.cam.aspect=2;
+const shell=new T.Mesh(new T.SphereGeometry(1.45,18,12),new T.MeshBasicMaterial({side:T.DoubleSide}));shell.position.set(0,.75,0);g.room.add(shell);q.overlay={kind:'奶蛙'};
+g.update(q,0,9.8);assert.ok(g.dialogueCamera.cache.blockers.includes(shell),'must identify surrounding prop');assert.equal(shell.visible,false);const shellPosition=shell.position.clone();
+g.update(q,0,9.8);assert.equal(shell.visible,false);assert.ok(shell.position.equals(shellPosition));q.overlay=null;g.update(q,0,9.8);assert.equal(shell.visible,true);assert.ok(shell.position.equals(shellPosition));g.room.remove(shell);shell.geometry.dispose();shell.material.dispose();
+console.log('PASS completely blocked camera hides prop during dialogue only; visibility and position restored');
