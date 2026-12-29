@@ -1,0 +1,15 @@
+{
+  "name": "cold-stage-guide",
+  "version": "2.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/game-source.mjs --bundle --format=iife --outfile=web/game.js --minify",
+    "test": "node tests/test-core.mjs && node tests/test-performance.mjs && node tests/test-viewport.mjs && node tests/test-model.mjs",
+    "serve": "python3 -m http.server 8080 --directory web"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "esbuild": "^0.28.2"
+  }
+}

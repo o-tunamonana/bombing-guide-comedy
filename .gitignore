@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.blend1
+*.zip
+*.tar.gz
+.env
+.env.*
+*.log
+__pycache__/
+offline.html

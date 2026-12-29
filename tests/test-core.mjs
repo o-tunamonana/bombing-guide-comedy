@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {createGame} from '../src/core.mjs';
+let g=createGame({seed:7}),s=g.s;
+const advance=(secs,input)=>{for(let i=0;i<Math.round(secs/.025);i++)g.step(.025,input)};
+assert.equal(s.audience.length,35);assert.equal(s.chairs.length,35);assert.ok([2,3].includes(s.genuineCount));
+g.introDone();s.staffNext=Infinity;
+let a=s.audience.find(a=>!a.genuine);Object.assign(s.player,{x:a.x,z:a.z+1.25,yaw:0,pitch:-.2,eye:1.81});assert.ok(g.attack());advance(.2);assert.equal(s.score,1);assert.equal(a.state,'soul');advance(.4);g.attack();advance(.2);assert.equal(s.score,1);
+Object.assign(s.player,{x:5.5,z:4.6,yaw:0,pitch:0,vx:0,vz:0});advance(4,{x:0,y:1});assert.ok(s.player.z>=-8.18);assert.ok(s.player.z<-7.7);advance(4,{x:1,y:0});assert.ok(s.player.x<=6.22);assert.ok(s.player.x>6);
+let zones=[];for(let i=1;i<=8;i++){let h=createGame({seed:i});h.introDone();let n=h.s.npcs.find(n=>n.key==='staff');Object.assign(h.s.player,{x:n.x,z:n.z+1,yaw:0});assert.ok(h.interact());h.choose('staff');let a=h.s.arena;zones.push(a.zone);assert.ok(a.zone>=0&&a.zone+a.width<=1);h.s.now=a.phaseAt+(a.zone+a.width/2)*a.duration;assert.ok(a.weapon==='sign'?h.attack():h.dodge());assert.equal(a.hits,1)}
+assert.ok(new Set(zones).size>1);
+g=createGame({seed:12});s=g.s;g.introDone();s.staffNext=Infinity;for(let a of s.audience.filter(a=>a.genuine)){Object.assign(s.player,{x:a.x,z:a.z+1,yaw:0});assert.ok(g.interact());g.choose('thank')};assert.equal(s.found,s.genuineCount);g.interact();g.choose('happy');assert.equal(s.mode,'happy');
+g=createGame({seed:1});s=g.s;g.introDone();s.staffNext=Infinity;advance(151);assert.equal(s.mode,'end');assert.equal(s.clock,0);
+console.log('PASS: seat counts, hit and deduplication, expanded side/rear travel, walls, random counter windows, genuine dialogue, hidden ending, 150-second countdown');
+
+let slow=createGame({seed:9});slow.introDone();slow.s.staffNext=Infinity;slow.step(.05,{x:0,y:0},2);assert.equal(slow.s.clock,148);console.log('PASS: countdown measures elapsed time even at low FPS');
+
+// Physics, input charge and directional projectile checks.
+const fresh=(opts={})=>{const g=createGame({seed:17,...opts});g.introDone();g.s.staffNext=Infinity;return g};
+const tick=(g,t,input={x:0,y:0})=>{for(let i=0;i<Math.ceil(t/.01);i++)g.step(.01,input)};
+let cgame=fresh();let cs=cgame.s,c=cs.chairs[3];Object.assign(cs.player,{x:c.x,z:c.z+.77,yaw:0,pitch:-.3,vx:0,vz:0});tick(cgame,.22,{x:0,y:1});assert.equal(c.state,'fly');assert.ok(c.y>0);tick(cgame,3.3);assert.equal(c.state,'rest');assert.ok(c.bounces>=1);assert.equal(c.y,0);assert.ok(Math.abs(c.x)<=5.95&&c.z>=-7.75&&c.z<=3.8);assert.equal(cs.audience[c.id].state,'flee');assert.ok(cs.chairs.some(c=>c.state==='rest'));
+let dgame=fresh();assert.ok(dgame.dodge(),'dodge is available immediately');assert.equal(dgame.dodge(),false);let pz=dgame.s.player.z;tick(dgame,.23);assert.ok(dgame.s.player.z>pz);tick(dgame,.8);assert.ok(dgame.dodge());
+let protect=fresh();let ga=protect.s.audience.find(a=>a.genuine);Object.assign(protect.s.player,{x:ga.x,z:ga.z+.9,yaw:0,pitch:-.35,eye:1.81});assert.ok(protect.attack());tick(protect,.25);assert.equal(protect.s.score,0);assert.equal(ga.state,'sit');assert.ok(protect.drain().some(e=>e.type==='protected'));
+const duel=()=>{let g=fresh({difficulty:'normal'}),n=g.s.npcs.find(n=>n.key==='peer');Object.assign(g.s.player,{x:n.x,z:n.z+1,yaw:0});assert.ok(g.interact());assert.ok(g.choose('peer'));return g};
+let peer=duel();let ps=peer.s;ps.arena.stunUntil=1e5;assert.ok(peer.attack());tick(peer,.5);let preview=peer.paperPreview();assert.ok(preview.power>.5&&preview.points.length);peer.cancelCharge();assert.equal(peer.paperPreview(),null);assert.equal(peer.release(),false);assert.equal(ps.projectiles.length,0);
+ps.player.pitch=.6;peer.attack();tick(peer,.3);assert.ok(peer.release());assert.ok(ps.projectiles[0].vy>0);tick(peer,2);assert.equal(ps.arena.hits,0);assert.ok(peer.drain().some(e=>e.type==='miss'));
+for(let i=0;i<3;i++){Object.assign(ps.arena.enemy,{x:0,z:-1.4});ps.arena.stunUntil=1e5;ps.player.pitch=-.03;assert.ok(peer.attack());tick(peer,.45);assert.ok(peer.release());tick(peer,1.6);assert.equal(ps.arena.hits,i+1)}
+assert.equal(ps.score,10);assert.equal(ps.peerDone,true);assert.ok(peer.choose('return'));assert.equal(ps.mode,'play');assert.equal(ps.projectiles.length,0);
+console.log('PASS: ballistic chairs bounce/rest, first dodge and cooldown, genuine protection, cancel charge, pitch-dependent projectile misses, three-hit peer win and return');
+const swapGame=createGame({seed:31});assert.equal(swapGame.swapWeapon(),false);swapGame.introDone();assert.equal(swapGame.swapWeapon(),true);assert.equal(swapGame.s.weapon,'stand');assert.equal(swapGame.swapWeapon(),true);assert.equal(swapGame.s.weapon,'mic');swapGame.attack();assert.equal(swapGame.swapWeapon(),false);console.log('PASS actual weapon switch and swing protection');
+for(let seed=1;seed<=12;seed++){let d=createGame({seed});d.introDone();d.s.staffNext=Infinity;const a=d.s.audience.find(a=>a.genuine);Object.assign(d.s.player,{x:a.x,z:a.z+1,yaw:0});assert.ok(d.attack());assert.ok(d.dodge());assert.ok(d.interact());assert.equal(d.s.attack,null);assert.equal(d.s.dodgeUntil,-1);const clock=d.s.clock,pos={...d.s.player};for(let i=0;i<30;i++)d.step(.05,{x:1,y:1});assert.equal(d.s.clock,clock);assert.deepEqual(d.s.player,pos);assert.equal(d.attack(),false);assert.equal(d.dodge(),false);assert.ok(d.choose('thank'));assert.equal(d.choose('thank'),false);assert.equal(d.s.found,1);d.step(.05);assert.ok(d.s.clock<clock);assert.equal(d.s.overlay,null)}console.log('PASS 12 seeded dialogue freezes, no queued attacks/dodges, no double scoring, timer resumes');
+// Each swing scores exactly once per actual target. A genuine laugh remains protected.
+const multi=fresh();multi.s.audience.forEach(a=>a.state='soul');
+const crowd=multi.s.audience.slice(0,7);const coordinates=[[0,-1.25],[1.12,-1.25],[-1.12,-1.25],[1.65,-1.42],[-1.65,-1.42],[0,-2.3],[0,1]];
+crowd.forEach((a,i)=>Object.assign(a,{state:'sit',genuine:i===5,x:coordinates[i][0],z:coordinates[i][1]}));
+Object.assign(multi.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(multi.swapWeapon());assert.ok(multi.attack());tick(multi,.26);
+let batch=multi.drain();assert.equal(multi.s.score,5);assert.equal(batch.filter(e=>e.type==='hit').length,5);assert.deepEqual(batch.filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points,e.weapon]),[[5,5,'stand']]);assert.equal(crowd[5].state,'sit');assert.equal(crowd[6].state,'sit');tick(multi,.8);multi.attack();tick(multi,.26);assert.equal(multi.s.score,5);
+const double=fresh();double.s.audience.forEach(a=>a.state='soul');double.s.audience.slice(0,3).forEach((a,i)=>Object.assign(a,{state:'sit',genuine:false,x:[-.38,.38,1.44][i],z:-1.45}));Object.assign(double.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(double.attack());tick(double,.15);assert.equal(double.s.score,2);assert.deepEqual(double.drain().filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points]),[[2,2]]);assert.equal(double.s.audience[2].state,'sit');
+console.log('PASS stand five-hit sweep, genuine protection, behind-target exclusion, no repeat score, mic adjacent double-hit');
