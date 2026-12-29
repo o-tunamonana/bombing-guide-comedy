@@ -34,3 +34,30 @@ const canvas=receiptCanvas(longTicket,null);assert.equal(canvas.width,1000);
 for(const d of draws){assert.ok(d.y>=0&&d.y<canvas.height);if(d.align==='left')assert.ok(d.x+d.width<=924);else if(d.align==='right')assert.ok(d.x-d.width>=76)}
 for(const left of draws.filter(x=>x.align==='left'))for(const right of draws.filter(x=>x.align==='right'&&Math.abs(x.y-left.y)<1))assert.ok(left.x+left.width+20<right.x-right.width);
 const value=draws.find(d=>d.text==='123456 次');assert.ok(value&&value.align==='right');delete globalThis.document;console.log('PASS downloaded receipt includes count and long multilingual labels without overlap');
+
+
+// Every original top illustration is bundled byte-for-byte and is drawn
+// above the ending title on the exported ticket without a network request.
+const {readFile}=await import('node:fs/promises');
+const {loadReceiptArt}=await import('../src/receipt-layout.mjs');
+const {receiptImages}=await import('../src/receipt-images.mjs');
+let requests=[],artDraws=[];
+globalThis.Image=class {set src(v){requests.push(v);this.naturalWidth=652;this.naturalHeight=464;queueMicrotask(()=>this.onload())}};
+globalThis.document={createElement(){return {width:0,height:0,getContext:()=>ctx}}};
+ctx.drawImage=(...args)=>artDraws.push(args);
+for(const kind of ['happy','time','knockout']){
+ const original=await readFile(new URL('../web/assets/receipt-'+kind+'.webp',import.meta.url));
+ assert.ok(Buffer.from(receiptImages[kind].split(',')[1],'base64').equals(original));
+ requests=[];artDraws=[];draws=[];
+ const art=await loadReceiptArt(kind);assert.deepEqual(requests,[receiptImages[kind]]);
+ const d=receiptData({total:32,maxScore:57,score:42,forced:17,found:2,genuineCount:3,staffWins:1,peerDone:true,ending:kind});
+ const cv=receiptCanvas(d,art);assert.equal(artDraws.length,1);assert.equal(artDraws[0][0],art);assert.equal(artDraws[0][2],240);assert.ok(artDraws[0][4]>0);
+ assert.ok(draws.find(x=>x.text===d.ending).y>240+artDraws[0][4]);assert.ok(cv.height>0);
+}
+// If the browser rejects a data URL, use the existing original image URL.
+requests=[];globalThis.Image=class {set src(v){requests.push(v);queueMicrotask(()=>{if(v.startsWith('data:'))this.onerror();else{this.naturalWidth=652;this.naturalHeight=464;this.onload()}})}};
+assert.ok(await loadReceiptArt('happy'));assert.deepEqual(requests,[receiptImages.happy,'./assets/receipt-happy.webp']);
+// A local illustrated canvas can also be used as an emergency backup, not a blank space.
+artDraws=[];receiptCanvas(longTicket,{width:1200,height:800});assert.equal(artDraws.length,1);assert.ok(artDraws[0][4]>0);
+delete globalThis.document;delete globalThis.Image;
+console.log('PASS exact three original receipt illustrations embedded, drawn at original top position, and backup paths');

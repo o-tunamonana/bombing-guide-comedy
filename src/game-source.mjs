@@ -1,7 +1,7 @@
 import {viewportBox,viewportChanged,pointerScale,ownsPointer,needsRotation} from './viewport.mjs';
 import {limitName,playerName} from './player-names.mjs';
 import {receiptData} from './receipt-data.mjs';
-import {renderReceiptArt} from './receipt-art.mjs';
+import {renderReceiptArt,fallbackReceiptArt} from './receipt-art.mjs';
 import {receiptCanvas,loadReceiptArt} from './receipt-layout.mjs';
 import {createGame,PEER_DURATION} from './core.mjs';
 import {Graphic} from './render.mjs';
@@ -97,7 +97,7 @@ function clearReceipt(){
 }
 async function prepareReceipt(data,ending,cast){
  clearReceipt();const revision=receiptRevision;$('saveReceipt').setAttribute('aria-busy','true');
- try{const art=await loadReceiptArt(ending);if(revision!==receiptRevision)return;const canvas=receiptCanvas(data,art,cast);canvas.toBlob(blob=>{
+ try{const art=await loadReceiptArt(ending);if(revision!==receiptRevision)return;const canvas=receiptCanvas(data,art??fallbackReceiptArt(game.s),cast);canvas.toBlob(blob=>{
   if(revision!==receiptRevision)return;if(!blob){$('saveReceipt').setAttribute('aria-busy','false');return}
   receiptURL=URL.createObjectURL(blob);if(typeof File==='function')receiptFile=new File([blob],'冷场应对指北-演出小票.png',{type:'image/png'});
   $('receiptImage').src=receiptURL;$('receiptImage').alt=[data.title,data.score,data.rank,...data.rows.map(row=>row.join('：')),data.message].filter(Boolean).join('；');show('receiptImage');$('receiptImage').parentElement.classList.add('has-receipt');$('receiptDownload').href=receiptURL;$('saveReceipt').disabled=false;$('saveReceipt').setAttribute('aria-busy','false');

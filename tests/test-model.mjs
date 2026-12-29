@@ -26,6 +26,41 @@ mg.s.mascot.phase='windup';mg.s.mascot.at=mg.s.now+.21;g.event({type:'mascotSwin
 mg.s.mascot.phase='question';mg.s.overlay={kind:'奶蛙'};g.update(mg.s,.025,9.8);assert.equal(g.mascotChair.visible,false);assert.equal(g.cam.fov,48);g.startNew();assert.equal(g.mascotChair.visible,false);
 console.log('PASS mascot rigged chair prop, swing, impact and dialogue camera/reset');
 
+// Every shoulder remains inside both the sleeve and the torso when the
+// original wave/clap/flail rotations are applied. Check actual mesh geometry,
+ // not just the bounding boxes which previously allowed detached sleeves.
+const ray=new T.Raycaster(),rayDirection=new T.Vector3(.317,.481,.817).normalize();
+function encloses(mesh,point){
+ const material=mesh.material,oldSide=material.side;material.side=T.DoubleSide;
+ try{ray.set(point,rayDirection);const ds=ray.intersectObject(mesh,false).map(h=>h.distance).filter(d=>d>1e-5).sort((a,b)=>a-b);return ds.filter((d,i)=>!i||d-ds[i-1]>1e-5).length%2===1}
+ finally{material.side=oldSide}
+}
+for(let i=0;i<g.aud.length;i++){
+ const visual=g.aud[i];for(const [side,arm] of visual.arms.entries()){
+  const old=arm.rotation.clone(),sign=side?1:-1;
+  for(const [rx,rz] of [[0,0],[-.42,sign*2.18],[-1.25,sign*.44],[-.65,sign*1.63]]){
+   arm.rotation.set(rx,0,rz);visual.pivot.updateWorldMatrix(true,true);const joint=arm.getWorldPosition(new T.Vector3());
+   assert.ok(visual.body.children.filter(m=>m.isMesh).some(m=>encloses(m,joint)),`torso joint detached: ${i}/${side}/${rz}`);
+   assert.ok(arm.children.filter(m=>m.isMesh).some(m=>encloses(m,joint)),`sleeve joint detached: ${i}/${side}/${rz}`);
+  }
+  arm.rotation.copy(old);
+ }
+}
+console.log('PASS all 70 audience shoulders remain inside torso and sleeve during rest, wave, applause and flail');
+
+// Existing souls are visible during gameplay, but never obscure the hidden
+// ending during gathering, dancing or ascent; no score or positions change.
+g.startNew();const finale=createGame({seed:73});finale.introDone();
+finale.s.now=10;for(const a of finale.s.audience){if(a.genuine)a.found=true;else Object.assign(a,{state:'soul',soulStart:1})}
+finale.s.found=finale.s.genuineCount;g.update(finale.s,0,9.8);
+assert.equal(g.souls.filter(o=>o?.visible).length,finale.s.total);
+const soulPositions=g.souls.map(o=>o?.position.clone()),finalState=JSON.stringify(finale.s.audience);
+finale.s.mode='happy';for(const time of [0,.4,1,2.5,4,8,12]){
+ g.update(finale.s,0,9.8,null,time);assert.equal(g.souls.filter(o=>o?.visible).length,0);assert.equal(g.happyActors.length,finale.s.genuineCount+1);
+}
+assert.equal(JSON.stringify(finale.s.audience),finalState);for(let i=0;i<soulPositions.length;i++)if(soulPositions[i])assert.ok(g.souls[i].position.equals(soulPositions[i]));
+assert.ok(g.hearts.some(o=>o.visible));g.startNew();
+console.log('PASS gameplay souls unchanged; stage gathering and ascent clear of all souls with original cast and hearts');
 // Sincere reactions have visibly distinct poses; the stage and stumble use the same model.
 const cg=createGame({seed:14});cg.introDone();cg.s.panic=true;g.startNew();const ca=cg.s.audience.find(a=>a.genuine),cv=g.aud[ca.id];cg.s.now=3;
 Object.assign(ca,{reaction:'A',state:'sit',speed:0});g.update(cg.s,.025,9.8);assert.equal(cv.legs.visible,true);assert.equal(cv.standing.visible,false);

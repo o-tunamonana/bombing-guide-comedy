@@ -1,14 +1,18 @@
 import {characters} from './player-names.mjs';
+import {receiptImages} from './receipt-images.mjs';
 // The art is the approved clay-film souvenir illustration; the stats are
 // always composed at runtime from receiptData, never baked into artwork.
-export function loadReceiptArt(ending){
+export async function loadReceiptArt(ending){
  const kind=ending==='happy'?'happy':ending==='knockout'?'knockout':'time';
- return new Promise(resolve=>{
-  const img=new Image();const timer=setTimeout(()=>resolve(null),5000);
-  img.onload=()=>{clearTimeout(timer);resolve(img)};
+ const load=src=>new Promise(resolve=>{
+  const img=new Image();const timer=setTimeout(()=>resolve(null),15000);
+  img.onload=()=>{clearTimeout(timer);resolve(img.naturalWidth&&img.naturalHeight?img:null)};
   img.onerror=()=>{clearTimeout(timer);resolve(null)};
-  img.src='./assets/receipt-'+kind+'.webp';
+  img.src=src;
  });
+ // No receipt artwork request can time out merely because the mobile
+ // network is slow. The original bytes are bundled; URL is a backup.
+ return await load(receiptImages[kind])??await load('./assets/receipt-'+kind+'.webp');
 }
 
 export function receiptCanvas(data,art,cast=null){
@@ -19,7 +23,7 @@ export function receiptCanvas(data,art,cast=null){
  cv.width=W;cv.height=2400;
  const font=(n,weight=600,family=sans)=>c.font=weight+' '+n+'px '+family;
  const lines=(s,n,max,weight=600,family=sans)=>{font(n,weight,family);let a=[],b='';for(const ch of characters(s)){if(b&&c.measureText(b+ch).width>max){a.push(b);b=''}b+=ch}if(b)a.push(b);return a};
- const hasScore=!!data.score,ph=art?Math.round((W-margin*2)*art.naturalHeight/art.naturalWidth):0;
+ const hasScore=!!data.score,ph=art?Math.round((W-margin*2)*(art.naturalHeight||art.height)/(art.naturalWidth||art.width)):0;
  const titleLines=lines(data.title,56,W-margin*2,800,serif);
  const messageLines=lines(data.message,30,W-margin*2,600,serif);
  font(31,700);const maxValueWidth=Math.min(W-margin*2-120,Math.max(0,...data.rows.map(row=>c.measureText(row[1]).width)));

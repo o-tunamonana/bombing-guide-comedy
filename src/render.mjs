@@ -7,6 +7,20 @@ import {DialogueCamera} from './dialogue-camera.mjs';
 import {assetURL} from './asset-url.mjs';
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.88});
 const smooth=(a,b,t)=>a+(b-a)*t;
+// The sleeve must rotate about the shoulder, not its own centre. Find a
+// point actually inside the sleeve/torso overlap along their centre line.
+function shoulderAnchor(sleeve,torso,pivot){
+ if(!sleeve||!torso)return null;
+ sleeve.updateWorldMatrix(true,false);torso.updateWorldMatrix(true,false);
+ const a=new T.Box3().setFromObject(torso).getCenter(new T.Vector3()),b=new T.Box3().setFromObject(sleeve).getCenter(new T.Vector3()),dir=b.clone().sub(a).normalize(),ray=new T.Raycaster();
+ const span=mesh=>{
+  ray.set(a.clone().addScaledVector(dir,-2),dir);const lo=ray.intersectObject(mesh,false)[0];
+  ray.set(a.clone().addScaledVector(dir,2),dir.clone().negate());const hi=ray.intersectObject(mesh,false)[0];
+  return lo&&hi?[lo.point.clone().sub(a).dot(dir),hi.point.clone().sub(a).dot(dir)]:null;
+ };
+ const t=span(torso),sl=span(sleeve);if(t&&sl){const lo=Math.max(t[0],sl[0]),hi=Math.min(t[1],sl[1]);if(hi>lo)return pivot.worldToLocal(a.clone().addScaledVector(dir,(lo+hi)/2))}
+ return pivot.worldToLocal(b.lerp(a,.38));
+}
 export class Graphic {
  constructor(host){this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.14;this.host=host;host.append(this.renderer.domElement);this.canvas=this.renderer.domElement;this.scene=new T.Scene();this.scene.background=new T.Color('#b9dbea');this.cam=new T.PerspectiveCamera(74,1,.06,90);this.scene.add(this.cam);this.room=new T.Group();this.arena=new T.Group();this.scene.add(this.room,this.arena);this.arena.visible=false;this.ambient=new T.HemisphereLight(0xfff2dd,0x8e7a70,2.05);this.scene.add(this.ambient);let l=new T.DirectionalLight(0xffddbb,2.25);l.position.set(-4,7,4);this.scene.add(l);this.key=l;let f=new T.DirectionalLight(0xd9eeff,.85);f.position.set(4,3,-5);this.scene.add(f);this.fill=f;this.aud=[];this.chairs=[];this.roof=[];this.souls=[];this.npcs={};this.actors={};this.effects=[];this.ready=false;this.weaponAnimation=0;this.mode='';this.introTime=0;this.happyTime=0;this.shake=0;this.resize();}
  resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight);this.renderer.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()}
@@ -32,13 +46,13 @@ export class Graphic {
  }
  makeAudience(pivot,node){
  const head=new T.Group(),body=new T.Group(),legs=new T.Group();pivot.add(head,body,legs);head.name='PoseHead';body.name='PoseBody';legs.name='SeatedLegs';let items=[];node.traverse(o=>{if(o.isMesh)items.push(o)});
- const norm=n=>n.replace(/[^a-z]/gi,'').toLowerCase(),face=items.find(o=>norm(o.name).includes('sculptedface'));
+ const norm=n=>n.replace(/[^a-z]/gi,'').toLowerCase(),face=items.find(o=>norm(o.name).includes('sculptedface')),torso=items.find(o=>norm(o.name)==='sculptedtorso');
  const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3());
- let world=face?center(face):pivot.position.clone().add(new T.Vector3(0,1.52,0));head.position.copy(pivot.worldToLocal(world));const headY=head.position.y;
+ let world=face?center(face):pivot.position.clone().add(new T.Vector3(0,1.52,0));head.position.copy(pivot.worldToLocal(world.clone()));const headY=head.position.y;
  const eyes=[],whites=[],brows=[],armParts=[[],[]];let mouth,cloth,shoeMat;
  for(let o of items){let n=norm(o.name);
  if(/seatedthigh|seatedshin|seatedshoe/.test(n)){if(n.includes('shoe'))shoeMat=o.material;else cloth=o.material;legs.attach(o)}
- else if(/^(arm|sleeve|handrestingonlap)$/.test(n)){let side=center(o).x<world.x?0:1;armParts[side].push(o)}
+ else if(/^(arm|sleeve|handrestingonlap)$/.test(n)){/* Compare in world coordinates; the head-local conversion must not mutate world. */let side=center(o).x<world.x?0:1;armParts[side].push(o)}
  else if(/sculptedface|ear|ivoryeye|darkpupil|deadpanbrow|spectacle|nose|unamusedmouth|moustache|buzzcut|greycrown|greyclaycurl|haircap|hairside|pressedparting/.test(n)){head.attach(o);if(n.includes('unamusedmouth')){mouth=o;mouth.name='DeadpanMouth'}if(n.includes('darkpupil'))eyes.push(o);if(n.includes('ivoryeye'))whites.push(o);if(n.includes('deadpanbrow'))brows.push(o)}
  else body.attach(o)}
  head.updateWorldMatrix(true,true);let localCenter=o=>head.worldToLocal(center(o));
@@ -48,7 +62,7 @@ export class Graphic {
  const dark=mat('#45332a'),smile=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(-mw,.012,0),new T.Vector3(0,-.042,.016),new T.Vector3(mw,.012,0)),12,.008,5,false),dark);smile.name='Smile';smile.position.copy(mc).add(new T.Vector3(0,0,.018));head.add(smile);smile.visible=false;
  const open=new T.Mesh(new T.SphereGeometry(1,14,10),dark);open.name='LaughMouth';open.position.copy(mc).add(new T.Vector3(0,-.009,.016));open.scale.set(mw*.93,.04,.012);head.add(open);open.visible=false;
  const tongue=new T.Mesh(new T.SphereGeometry(1,10,7),mat('#b77762'));tongue.position.set(0,-.45,.7);tongue.scale.set(.48,.34,.3);open.add(tongue);
- const arms=[];for(let side=0;side<2;side++){let arm=new T.Group();arm.name='PoseArm'+side;body.add(arm);let sleeve=armParts[side].find(o=>norm(o.name)==='sleeve');let c=sleeve?pivot.worldToLocal(center(sleeve)):new T.Vector3(side? .33:-.33,1.04,.05);arm.position.copy(c);for(let o of armParts[side])arm.attach(o);this.bake(arm);arms.push(arm)}
+ const arms=[];for(let side=0;side<2;side++){let arm=new T.Group();arm.name='PoseArm'+side;body.add(arm);let sleeve=armParts[side].find(o=>norm(o.name)==='sleeve');let c=shoulderAnchor(sleeve,torso,pivot)??(sleeve?pivot.worldToLocal(center(sleeve)):new T.Vector3(side? .33:-.33,1.04,.05));arm.position.copy(c);for(let o of armParts[side])arm.attach(o);this.bake(arm);arms.push(arm)}
  this.bake(body,new Set(arms.flatMap(a=>a.children.filter(o=>o.isMesh))));this.bake(legs);this.bake(head,new Set([mouth,smile,open,tongue,...eyes,...whites,...brows]));
  const standing=new T.Group();standing.name='StandingLegs';pivot.add(standing);let feet=[];for(let side of [-1,1]){let leg=new T.Group();leg.position.set(side*.18,.82,0);let calf=new T.Mesh(new T.CapsuleGeometry(.138,.46,4,9),cloth||mat('#5d534b'));calf.position.y=-.35;leg.add(calf);let shoe=new T.Mesh(new T.SphereGeometry(.15,10,7),shoeMat||mat('#3b3030'));shoe.scale.set(.9,.5,1.38);shoe.position.set(0,-.74,.10);leg.add(shoe);standing.add(leg);feet.push(leg)}standing.visible=false;
  return {pivot,head,headY,body,legs,standing,feet,arms,mouth,smile,open,tongue,eyePairs,browPos,eyes,home:pivot.position.clone()};
@@ -160,6 +174,8 @@ export class Graphic {
  this.cam.lookAt(p.x+side*offset,p.y-(subject?.14:close?.02:.10),p.z);this.cam.fov=fov;this.cam.updateProjectionMatrix();
  }
  happy(s,dt,cinematicTime=null){this.viewWeapon.visible=false;this.heldPaper.visible=false;this.trail.visible=false;
+ // Keep the finale audience procession unobstructed. Gameplay soul poses remain intact.
+ for(const soul of this.souls)if(soul)soul.visible=false;
  if(!this.happyGroup){this.happyTime=0;this.happyGroup=new T.Group();this.room.add(this.happyGroup);const hero=createActor(this.source['comedian-rigged'],{height:1.78});this.happyGroup.add(hero.root);this.happyActors=[{root:hero.root,actor:hero,origin:new T.Vector3(0,.43,6.5)}];hero.play('Walk');
  for(const a of s.audience.filter(a=>a.found)){const v=this.aud[a.id],cl=v.pivot.clone(true);cl.scale.setScalar(1);cl.rotation.set(0,0,0);cl.getObjectByName('PoseHead').visible=true;cl.getObjectByName('PoseHead').rotation.set(0,0,0);cl.getObjectByName('PoseBody').visible=true;cl.getObjectByName('PoseBody').rotation.set(0,0,0);cl.getObjectByName('SeatedLegs').visible=false;cl.getObjectByName('StandingLegs').visible=true;cl.getObjectByName('PoseHead').position.y=v.headY+.2;cl.getObjectByName('PoseBody').position.y=.2;if(cl.getObjectByName('DeadpanMouth'))cl.getObjectByName('DeadpanMouth').visible=false;cl.getObjectByName('Smile').visible=true;cl.getObjectByName('LaughMouth').visible=false;this.happyGroup.add(cl);v.pivot.visible=false;let first=a.x<0?-1:1;this.happyActors.push({root:cl,origin:new T.Vector3(a.x,0,a.z),side:first})}
  this.happyFrog=createActor(this.source['mascot-rigged'],{height:1.3});this.happyGroup.add(this.happyFrog.root);this.happyFrog.play('Walk');this.hearts=[];for(let i=0;i<18;i++){let shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(-.3,.25,-.4,.5,0,.29);shape.bezierCurveTo(.4,.5,.3,.25,0,0);let heart=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:['#e9638b','#ff9fbc','#f588a9'][i%3],side:T.DoubleSide}));this.happyGroup.add(heart);this.hearts.push(heart)}
