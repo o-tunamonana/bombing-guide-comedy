@@ -36,3 +36,59 @@ Object.assign(multi.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(mult
 let batch=multi.drain();assert.equal(multi.s.score,5);assert.equal(batch.filter(e=>e.type==='hit').length,5);assert.deepEqual(batch.filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points,e.weapon]),[[5,5,'stand']]);assert.equal(crowd[5].state,'sit');assert.equal(crowd[6].state,'sit');tick(multi,.8);multi.attack();tick(multi,.26);assert.equal(multi.s.score,5);
 const double=fresh();double.s.audience.forEach(a=>a.state='soul');double.s.audience.slice(0,3).forEach((a,i)=>Object.assign(a,{state:'sit',genuine:false,x:[-.38,.38,1.44][i],z:-1.45}));Object.assign(double.s.player,{x:0,z:0,yaw:0,pitch:-.28,eye:1.81});assert.ok(double.attack());tick(double,.15);assert.equal(double.s.score,2);assert.deepEqual(double.drain().filter(e=>e.type==='hitBatch').map(e=>[e.count,e.points]),[[2,2]]);assert.equal(double.s.audience[2].state,'sit');
 console.log('PASS stand five-hit sweep, genuine protection, behind-target exclusion, no repeat score, mic adjacent double-hit');
+
+// Ending workflow A: clearing the audience is not an ending; only an explicit
+// confirmed departure with every genuine audience found can enter happy mode.
+const collectGenuine=g=>{
+ for(const a of g.s.audience.filter(a=>a.genuine&&!a.found)){
+  Object.assign(g.s.player,{x:a.x,z:a.z+1,yaw:0});
+  assert.ok(g.interact());assert.ok(g.choose('thank'));
+ }
+ assert.equal(g.s.found,g.s.genuineCount);
+ Object.assign(g.s.player,{x:0,z:5,yaw:0});
+};
+const clear=fresh();const last=clear.s.audience.find(a=>!a.genuine);
+for(const a of clear.s.audience)if(!a.genuine&&a!==last)a.state='soul';
+clear.s.score=clear.s.total-1;
+Object.assign(clear.s.player,{x:last.x,z:last.z+1.25,yaw:0,pitch:-.2,eye:1.81});
+assert.ok(clear.attack());tick(clear,.25);
+assert.equal(last.state,'soul');assert.equal(clear.s.score,clear.s.total);
+assert.equal(clear.s.mode,'play');assert.equal(clear.s.ending,null);
+const remaining=clear.s.clock;tick(clear,.5);assert.ok(clear.s.clock<remaining);
+assert.ok(!clear.drain().some(e=>e.type==='end'));
+assert.equal(clear.choose('happy'),false);
+clear.end('happy');assert.equal(clear.s.mode,'play');
+clear.s.clock=.01;clear.step(.02);assert.equal(clear.s.ending,'time');
+
+for(const seed of [1,12,17,31]){
+ const timeout=fresh({seed});collectGenuine(timeout);
+ assert.equal(timeout.s.mode,'play');assert.equal(timeout.nearby().kind,'ending');
+ assert.equal(timeout.choose('happy'),false);
+ timeout.end('happy');assert.equal(timeout.s.ending,null);
+ assert.ok(timeout.interact());assert.ok(timeout.choose('stay'));
+ const left=timeout.s.clock;tick(timeout,.25);assert.ok(timeout.s.clock<left);
+ assert.equal(timeout.s.mode,'play');assert.equal(timeout.s.ending,null);
+ // Remaining game interactions are accessible even after unlocking departure.
+ const npc=timeout.s.npcs.find(n=>n.key==='mascot');
+ Object.assign(timeout.s.player,{x:npc.x,z:npc.z+1,yaw:0});
+ assert.equal(timeout.nearby().kind,'mascot');assert.ok(timeout.interact());assert.ok(timeout.choose('close'));
+ Object.assign(timeout.s.player,{x:0,z:5,yaw:0});
+ assert.equal(timeout.nearby().kind,'ending');
+ timeout.s.clock=.01;timeout.step(.02);
+ assert.equal(timeout.s.ending,'time');assert.equal(timeout.s.mode,'end');
+}
+const happy=fresh();collectGenuine(happy);
+assert.ok(happy.interact());assert.ok(happy.choose('stay'));
+assert.ok(happy.interact());assert.ok(happy.choose('happy'));assert.equal(happy.s.ending,'happy');
+const happyClock=happy.s.clock;happy.step(.1,{x:1,y:1},200);happy.end('time');
+assert.equal(happy.s.clock,happyClock);assert.equal(happy.s.mode,'happy');
+assert.equal(happy.choose('happy'),false);
+assert.deepEqual(happy.drain().filter(e=>e.type==='end').map(e=>e.reason),['happy']);
+const ko=fresh();collectGenuine(ko);ko.s.hp=0;ko.s.clock=.01;ko.step(.02);
+assert.equal(ko.s.ending,'knockout');ko.end('time');assert.equal(ko.s.ending,'knockout');
+assert.deepEqual(ko.drain().filter(e=>e.type==='end').map(e=>e.reason),['knockout']);
+const partial=fresh();assert.equal(partial.choose('happy'),false);assert.notEqual(partial.nearby()?.kind,'ending');
+const invalid=fresh();collectGenuine(invalid);assert.ok(invalid.interact());invalid.s.clock=0;
+assert.equal(invalid.choose('happy'),false);assert.equal(invalid.s.ending,null);
+assert.ok(invalid.choose('stay'));invalid.step(.01);assert.equal(invalid.s.ending,'time');
+console.log('PASS ending workflow A: clear continues, premature/direct happy blocked, found-all timeout normal, stay/reopen, NPC still accessible, explicit departure only, knockout priority, ending idempotence');
