@@ -186,3 +186,7 @@ html,body{position:relative;overflow:hidden;overscroll-behavior:none;-webkit-tex
 #dialog .speaker{overflow-wrap:anywhere}
 .result-row span{min-width:0;overflow-wrap:anywhere}
 .result-row strong{flex-shrink:0;white-space:nowrap}
+
+/* One mobile-only pre-show reminder beneath the start button. */
+.poster .mobile-hint{display:flex;align-items:center;gap:5px;margin:0;color:#6b5d50;font-size:clamp(10px,1.4vw,13px);line-height:1.35;font-weight:600}
+.poster .mobile-hint svg{width:17px;height:17px;flex:0 0 17px}
